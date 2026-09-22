@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Generated data: regenerable from data/current with the pipeline
+data/processed/
+data/index/
+
+# Scratch evaluation runs (official runs are committed explicitly)
+results/scratch/
+
+# Private material
+private/
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
