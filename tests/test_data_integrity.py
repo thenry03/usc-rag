@@ -22,6 +22,16 @@ FILENAME_PATTERN = re.compile(  # prepares expression once to reuse it
     r"\.(pdf|txt)$"  # extension
 )
 
+# Allowed values for the categorical columns of questions.csv
+QUESTION_CATEGORIES = {
+    # column:   allowed values
+    "language": {"gl", "es"},
+    "source": {"self", "survey"},
+    "origin": {"original", "translation"},
+    "type": {"direct", "amended", "multi_document", "out_of_corpus"},
+    "expected_behavior": {"answer", "partial", "abstain"},
+}
+
 
 def read_csv(name: str) -> list[dict[str, str]]:
     # Opens either data/sources.csv or data/questions.csv
@@ -69,3 +79,40 @@ def test_every_scan_has_a_transcription():
     scans = {Path(n).stem for n in files_in("scanned")}
     # Fails if two sets differ
     assert scans == transcriptions
+
+
+def test_questions_ids_are_unique():
+    ids = [row["id"] for row in read_csv("questions.csv")]
+    # A set does not allow for duplicates
+    assert len(ids) == len(set(ids))
+
+
+def test_questions_categories_are_valid():
+    for row in read_csv("questions.csv"):
+        # Iterates the dictionary
+        for column, allowed in QUESTION_CATEGORIES.items():
+            # Example: "AssertionError: q07: language='en' not allowed"
+            assert row[column] in allowed, f"{row['id']}: {column}={row[column]!r} not allowed"
+
+
+def test_translations_point_to_an_existing_original():
+    rows = read_csv("questions.csv")
+    ids = {row["id"] for row in rows}
+    for row in rows:
+        if row["origin"] == "translation":
+            assert row["translation_of"] in ids, row["id"]
+        else:
+            # Originals must leave the column empty
+            assert row["translation_of"] == "", row["id"]
+
+
+def test_questions_reference_documents_in_the_corpus():
+    corpus = files_in("current")
+    for row in read_csv("questions.csv"):
+        # The cell packs several documents: "doc_a.pdf; doc_b.pdf"
+        # split(";") gives ["doc_a.pdf", " doc_b.pdf"], hence the strip()
+        for raw in row["document"].split(";"):
+            document = raw.strip()
+            # Skips out_of_corpus rows, which leave the column empty
+            if document:
+                assert document in corpus, f"{row['id']}: {document} not in corpus"
