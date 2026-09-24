@@ -11,6 +11,11 @@ import re
 WHITESPACE_RUN = re.compile(r"\s+")
 # Three or more newlines in a row, i.e. two or more blank lines
 BLANK_LINES_RUN = re.compile(r"\n{3,}")
+# A whole line that is a single annotation in square brackets, e.g. "[Sinatura]"
+# \[:     a literal "["
+# [^\]]*: any run of characters that are NOT "]"
+# \]:     a literal "]"
+ANNOTATION_LINE = re.compile(r"\[[^\]]*\]")
 
 
 def normalize_whitespace(text: str) -> str:
@@ -28,3 +33,14 @@ def normalize_whitespace(text: str) -> str:
     text = BLANK_LINES_RUN.sub("\n\n", text)
     # No blank lines at the edges, exactly one final \n
     return text.strip("\n") + "\n"
+
+
+def remove_annotation_lines(text: str) -> str:
+    """Drop the lines that are entirely an annotation in square brackets.
+
+    Transcriptions describe the non-textual elements of the scanned original this
+    way ("[Sinatura]", "[Selo da Universidade]"). They are not part of the norm.
+    Blank lines left behind are for normalize_whitespace to tidy up.
+    """
+    kept = [line for line in text.splitlines() if not ANNOTATION_LINE.fullmatch(line.strip())]
+    return "\n".join(kept) + "\n"
