@@ -1,0 +1,39 @@
+import pytest
+
+from usc_rag.config import CURRENT_DIR
+from usc_rag.extract import extract_pages
+
+# Iterates through data/current and sorts its documents
+DOCUMENTS = sorted(CURRENT_DIR.iterdir())
+
+
+# @pytest.mark.parametrize: execution is repeated once for every element in DOCUMENTS
+# Each execution counts as an independent test
+# ids=lambda p: p.name sets file name as tag
+@pytest.mark.parametrize("path", DOCUMENTS, ids=lambda p: p.name)
+def test_every_document_yields_text(path):
+    pages = extract_pages(path)
+    # The list must not be empty
+    assert pages, "No pages"
+    # Some non-whitespace text must remain
+    assert "".join(pages).strip(), "No text"
+
+
+def test_pdf_page_counts():
+    assert len(extract_pages(CURRENT_DIR / "permanencia_2012-06-05_base.pdf")) == 5
+    assert len(extract_pages(CURRENT_DIR / "asistencia_2024-11-25_base.pdf")) == 10
+
+
+def test_transcription_is_a_single_page():
+    assert len(extract_pages(CURRENT_DIR / "permanencia_2013-05-30_correccion.txt")) == 1
+
+
+def test_unsupported_file_type_is_rejected(tmp_path):
+    # tmp_path: pytest fixture, a fresh temporary directory deleted after the test
+    path = tmp_path / "notes.docx"
+    # Content is irrelevant: the file is rejected by its extension alone
+    path.write_text("x")
+    # extract_pages(path) is expected to raise a ValueError
+    # If not, something went wrong
+    with pytest.raises(ValueError):
+        extract_pages(path)
