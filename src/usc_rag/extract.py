@@ -2,7 +2,8 @@
 
 PDFs are read page by page with PyMuPDF. Transcriptions (.txt) are read as they
 are and returned as a single page, so every document comes out in the same shape:
-a list with the raw text of each page"""
+a list with the raw text of each page.
+"""
 
 from pathlib import Path
 from typing import cast
