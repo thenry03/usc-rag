@@ -5,7 +5,9 @@ description = "Local RAG assistant over USC regulations, built to evaluate Small
 readme = "README.md"
 requires-python = ">=3.13, <3.14"
 authors = [{ name = "Enrique García Couce" }]
-dependencies = []
+dependencies = [
+    "pymupdf>=1.28.2",
+]
 
 [build-system]
 requires = ["hatchling"]
