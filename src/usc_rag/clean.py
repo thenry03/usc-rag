@@ -18,6 +18,16 @@ BLANK_LINES_RUN = re.compile(r"\n{3,}")
 ANNOTATION_LINE = re.compile(r"\[[^\]]*\]")
 
 
+def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]):
+    """Drop every line that fully matches at least one of the patterns."""
+    kept = [
+        line
+        for line in text.splitlines()
+        if not any(pattern.fullmatch(line.strip()) for pattern in patterns)
+    ]
+    return "\n".join(kept) + "\n"
+
+
 def normalize_whitespace(text: str) -> str:
     """Tidy up whitespace without touching the words.
 
@@ -42,5 +52,4 @@ def remove_annotation_lines(text: str) -> str:
     way ("[Sinatura]", "[Selo da Universidade]"). They are not part of the norm.
     Blank lines left behind are for normalize_whitespace to tidy up.
     """
-    kept = [line for line in text.splitlines() if not ANNOTATION_LINE.fullmatch(line.strip())]
-    return "\n".join(kept) + "\n"
+    return _drop_matching_lines(text, (ANNOTATION_LINE,))
