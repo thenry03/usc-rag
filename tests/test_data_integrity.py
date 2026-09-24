@@ -4,10 +4,7 @@ import csv
 import re
 from pathlib import Path
 
-# This file's path is converted to absolute
-# parents[0] is tests/ and parents[1] is the project's root folder
-# This is done so the test works regardless of where it is executed from
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+from usc_rag.config import DATA_DIR
 
 # topic_YYYY-MM-DD_type.ext, e.g. avaliacion_2025-04-30_mod.pdf
 # r:   regular expression indicator
