@@ -1,6 +1,6 @@
 import pytest
 
-from usc_rag.clean import normalize_whitespace
+from usc_rag.clean import normalize_whitespace, remove_annotation_lines
 
 
 @pytest.mark.parametrize(
@@ -59,3 +59,32 @@ def test_normalize_whitespace_is_idempotent():
     text = " \n1 \n \nArtigo 1. Sistemas de avaliación  \n\n\n\n1. A asistencia\t a clase\n"
     once = normalize_whitespace(text)
     assert normalize_whitespace(once) == once
+
+
+def test_remove_annotation_lines_in_a_signature_block():
+    # Literal lines 23-26 of permanencia_2013-05-30_correccion.txt
+    raw = "O Reitor\n[Sinatura]\nJuan J. Casares Long\n[Selo da Universidade]\n"
+    assert remove_annotation_lines(raw) == "O Reitor\nJuan J. Casares Long\n"
+
+
+def test_remove_annotation_lines_leaves_blank_lines_to_normalization():
+    # Literal lines 1-2 of permanencia_2013-05-30_correccion.txt
+    raw = (
+        "[Selo de saída do Rexistro Xeral da Universidade de Santiago de Compostela, "
+        "Campus Santiago: R00001 Nº 2013/5252, 03/06/2013 12:58:00]\n"
+        "\n"
+        "RESOLUCIÓN REITORAL DO 31 DE MAIO DE 2013\n"
+    )
+    cleaned = remove_annotation_lines(raw)
+    assert cleaned == "\nRESOLUCIÓN REITORAL DO 31 DE MAIO DE 2013\n"
+    assert normalize_whitespace(cleaned) == "RESOLUCIÓN REITORAL DO 31 DE MAIO DE 2013\n"
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Texto con [sic] no medio\n", "[a] texto [b]\n"],
+    ids=["brackets_inside_a_line", "two_bracket_groups"],
+)
+def test_remove_annotation_lines_keeps_brackets_within_text(line):
+    # Synthetic (no such lines in the corpus yet): brackets within text must survive
+    assert remove_annotation_lines(line) == line
