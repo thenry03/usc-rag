@@ -86,7 +86,7 @@ def test_questions_ids_are_unique():
 
 def test_questions_categories_are_valid():
     for row in read_csv("questions.csv"):
-        # Iterates the dictionary
+        # Iterates through dictionary
         for column, allowed in QUESTION_CATEGORIES.items():
             # Example: "AssertionError: q07: language='en' not allowed"
             assert row[column] in allowed, f"{row['id']}: {column}={row[column]!r} not allowed"
