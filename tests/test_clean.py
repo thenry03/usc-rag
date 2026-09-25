@@ -1,6 +1,8 @@
 import pytest
 
-from usc_rag.clean import normalize_whitespace, remove_annotation_lines
+from usc_rag.clean import normalize_whitespace, remove_annotation_lines, remove_dog_frame
+from usc_rag.config import CURRENT_DIR
+from usc_rag.extract import extract_pages
 
 
 @pytest.mark.parametrize(
@@ -88,3 +90,93 @@ def test_remove_annotation_lines_leaves_blank_lines_to_normalization():
 def test_remove_annotation_lines_keeps_brackets_within_text(line):
     # Synthetic (no such lines in the corpus yet): brackets within text must survive
     assert remove_annotation_lines(line) == line
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "DOG Núm. 136\n"
+            "Martes, 17 de xullo de 2012\n"
+            "Páx. 28451\n"
+            "ISSN1130-9229\n"
+            "Depósito legal C.494-1998 http://www.xunta.es/diario-oficial-galicia\n"
+            "III. Outras disposicións\n",
+            "III. Outras disposicións\n",
+        ),
+        (
+            "DOG Núm. 87\n"
+            "Luns, 8 de maio de 2017\n"
+            "Páx. 22408\n"
+            "ISSN1130-9229\n"
+            "Depósito legal C.494-1998\n"
+            "http://www.xunta.gal/diario-oficial-galicia\n"
+            "III. OUTRAS DISPOSICIÓNS\n",
+            "III. OUTRAS DISPOSICIÓNS\n",
+        ),
+        (
+            "DOG Núm. 157\n"
+            "Mércores, 14 de agosto de 2024\n"
+            "Páx. 46813\n"
+            "ISSN1130-9229\n"
+            "Depósito legal C.494-1998\n"
+            "https://www.xunta.gal/diario-oficial-galicia\n"
+            "III. OUTRAS DISPOSICIÓNS\n",
+            "III. OUTRAS DISPOSICIÓNS\n",
+        ),
+    ],
+    ids=["2012_url_on_same_line", "2017_url_on_own_line_http", "2024_url_on_own_line_https"],
+)
+def test_remove_dog_frame_header_variants(raw, expected):
+    # Literal start of page 1 of DOG documents, after normalize_whitespace
+    assert remove_dog_frame(raw) == expected
+
+
+def test_remove_dog_frame_footer():
+    # Literal end of permanencia_2012-06-05_base.pdf, after normalize_whitespace
+    raw = (
+        "Reitor da Universidade de Santiago de Compostela\n"
+        "CVE-DOG: za2n3ie6-com9-v8d0-2mv8-jnpvfc1ti4n0\n"
+    )
+    assert remove_dog_frame(raw) == "Reitor da Universidade de Santiago de Compostela\n"
+
+
+def test_remove_dog_frame_keeps_the_signing_date():
+    # Literal end of permanencia_2012-06-05_base.pdf: the signing date is part of the norm
+    raw = (
+        "Santiago de Compostela, 13 de xuño de 2012\n"
+        "Juan José Casares Long\n"
+        "Reitor da Universidade de Santiago de Compostela\n"
+    )
+    assert remove_dog_frame(raw) == raw
+
+
+def test_remove_dog_frame_publication_date_in_june():
+    # Synthetic: none of the five DOG headers in the corpus is dated in June ("xuño")
+    assert remove_dog_frame("Luns, 3 de xuño de 2013\nTexto\n") == "Texto\n"
+
+
+DOG_DOCUMENTS = [
+    "avaliacion_2011-06-15_base.pdf",
+    "avaliacion_2017-04-05_mod.pdf",
+    "permanencia_2012-06-05_base.pdf",
+    "permanencia_2014-11-03_mod.pdf",
+    "permanencia_2024-07-24_mod.pdf",
+]
+
+# Text that only appears in the DOG frame, searched as plain substrings,
+# independently of the patterns in DOG_FRAME_LINES
+DOG_FRAME_MARKERS = (
+    "ISSN1130-9229",
+    "Depósito legal C.494-1998",
+    "diario-oficial-galicia",
+    "CVE-DOG",
+)
+
+
+@pytest.mark.parametrize("name", DOG_DOCUMENTS)
+def test_remove_dog_frame_on_every_page_of_real_documents(name):
+    for page in extract_pages(CURRENT_DIR / name):
+        cleaned = remove_dog_frame(normalize_whitespace(page))
+        for marker in DOG_FRAME_MARKERS:
+            assert marker not in cleaned, f"{name}: {marker!r} left on a page"
