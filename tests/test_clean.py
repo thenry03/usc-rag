@@ -1,6 +1,11 @@
 import pytest
 
-from usc_rag.clean import normalize_whitespace, remove_annotation_lines, remove_dog_frame
+from usc_rag.clean import (
+    normalize_whitespace,
+    remove_annotation_lines,
+    remove_dog_frame,
+    remove_tfg_grei_frame,
+)
 from usc_rag.config import CURRENT_DIR
 from usc_rag.extract import extract_pages
 
@@ -180,3 +185,62 @@ def test_remove_dog_frame_on_every_page_of_real_documents(name):
         cleaned = remove_dog_frame(normalize_whitespace(page))
         for marker in DOG_FRAME_MARKERS:
             assert marker not in cleaned, f"{name}: {marker!r} left on a page"
+
+
+# Text that only appears on the GREI TFG regulation's header
+TFG_GREI_HEADER = "REGULAMENTO TRABALLO FIN DE GRAO ENXEÑARÍA INFORMÁTICA"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            f"{TFG_GREI_HEADER}\n"
+            "1\n"
+            "REGULAMENTO DO TRABALLO FIN DE GRAO\n"
+            "GRAO EN ENXEÑARÍA INFORMÁTICA\n"
+            "UNIVERSIDADE DE SANTIAGO de COMPOSTELA\n",
+            "REGULAMENTO DO TRABALLO FIN DE GRAO\n"
+            "GRAO EN ENXEÑARÍA INFORMÁTICA\n"
+            "UNIVERSIDADE DE SANTIAGO de COMPOSTELA\n",
+        ),
+        (
+            f"{TFG_GREI_HEADER}\n"
+            "\n"
+            "2\n"
+            "sesión constituínte. Esta será presidida polo membro de maior categoría e "
+            "antigüidade na\n"
+            "Universidade.\n",
+            "\n"
+            "sesión constituínte. Esta será presidida polo membro de maior categoría e "
+            "antigüidade na\n"
+            "Universidade.\n",
+        ),
+        (
+            f"{TFG_GREI_HEADER}\n\n3\n",
+            "\n",
+        ),
+    ],
+    ids=["page_1_title_follows", "page_2_blank_line_before_number", "page_3_blank_page"],
+)
+def test_remove_tfg_grei_frame(raw, expected):
+    # Literal starts of pages 1-3 of tfg-grei_2025-10-24_consolidado.pdf, after
+    # normalize_whitespace
+    assert remove_tfg_grei_frame(raw) == expected
+
+
+def test_remove_tfg_grei_frame_keeps_numbers_below_the_top():
+    # Synthetic: a line of digits that is not the first line must survive
+    assert remove_tfg_grei_frame("Texto\n3\n") == "Texto\n3\n"
+
+
+def test_remove_tfg_grei_frame_on_every_page_of_the_real_document():
+    pages = extract_pages(CURRENT_DIR / "tfg-grei_2025-10-24_consolidado.pdf")
+    cleaned = [remove_tfg_grei_frame(normalize_whitespace(page)) for page in pages]
+    for number, page in enumerate(cleaned, start=1):
+        lines = [line for line in page.splitlines() if line]
+        assert TFG_GREI_HEADER not in page, f"Page {number}: header left"
+        # .isdigit() returns True if all characters within a line are digits
+        assert not lines or not lines[0].isdigit(), f"Page {number}: page number left"
+    # The title of the regulation looks like the header but must survive
+    assert "REGULAMENTO DO TRABALLO FIN DE GRAO" in cleaned[0]
