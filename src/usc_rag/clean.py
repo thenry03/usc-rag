@@ -38,6 +38,15 @@ DOG_FRAME_LINES = (
 TFG_GREI_HEADER_LINE = re.compile(r"REGULAMENTO TRABALLO FIN DE GRAO ENXEÑARÍA INFORMÁTICA")
 # A printed page number: a line with nothing but digits
 PAGE_NUMBER_LINE = re.compile(r"\d+")
+# Letters, spelled out so that "ñ", accented vowels and "ü" are always included
+# (tools disagree on whether "[a-z]" or "[[:lower:]]" cover them)
+LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜ"
+LOWERCASE = "a-zñáéíóúü"
+# Invisible hint that marks where a word might be hyphenated
+SOFT_HYPHEN = "\u00ad"
+# A word split across two lines: a letter, a hyphen (normal or soft), a line break
+# and a lowercase letter. The two letters are captured so they can be kept
+SPLIT_WORD = re.compile(rf"([{LETTER}])[-{SOFT_HYPHEN}]\n([{LOWERCASE}])")
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -108,3 +117,16 @@ def remove_tfg_grei_frame(text: str) -> str:
     """
     text = _drop_matching_lines(text, (TFG_GREI_HEADER_LINE,))
     return _drop_leading_page_number(text)
+
+
+def join_split_words(text: str) -> str:
+    """Rejoin words split across two lines by a hyphen, normal or soft.
+
+    Only joins when a letter comes before the hyphen and a lowercase letter
+    starts the next line, so list dashes and hyphens followed by a capital or
+    a digit remain untouched. Expects the whole document, pages joined and
+    already through normalize_whitespace.
+    """
+    text = SPLIT_WORD.sub(r"\1\2", text)
+    # Any soft hyphen left is an invisible hint with no meaning in plain text
+    return text.replace(SOFT_HYPHEN, "")
