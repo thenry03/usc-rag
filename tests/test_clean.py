@@ -1,6 +1,8 @@
 import pytest
 
 from usc_rag.clean import (
+    SOFT_HYPHEN,
+    join_split_words,
     normalize_whitespace,
     remove_annotation_lines,
     remove_dog_frame,
@@ -244,3 +246,98 @@ def test_remove_tfg_grei_frame_on_every_page_of_the_real_document():
         assert not lines or not lines[0].isdigit(), f"Page {number}: page number left"
     # The title of the regulation looks like the header but must survive
     assert "REGULAMENTO DO TRABALLO FIN DE GRAO" in cleaned[0]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "ao Consello Social a aprobación desta normativa, "
+            "tras o informe do Consello de Coordina-\n"
+            "ción Universitaria.\n",
+            "ao Consello Social a aprobación desta normativa, "
+            "tras o informe do Consello de Coordinación Universitaria.\n",
+        ),
+        (
+            "Mediante Acordo do 3 de novembro do 2014, "
+            "o Consello Social da Universidade apro\u00ad\n"
+            "bou modificar a normativa de permanencia "
+            "nas titulacións de grao e de máster engadindo\n",
+            "Mediante Acordo do 3 de novembro do 2014, "
+            "o Consello Social da Universidade aprobou modificar a normativa de permanencia "
+            "nas titulacións de grao e de máster engadindo\n",
+        ),
+        (
+            "centros e por materias do rendemento académico dos estudantes "
+            "para, de ser o caso, po-\n"
+            "ñer en marcha as medidas que poidan axudar "
+            "a corrixir as disfuncións ou problemas que\n",
+            "centros e por materias do rendemento académico dos estudantes "
+            "para, de ser o caso, poñer en marcha as medidas que poidan axudar "
+            "a corrixir as disfuncións ou problemas que\n",
+        ),
+    ],
+    ids=["normal_hyphen", "soft_hyphen", "n_tilde_after_hyphen"],
+)
+def test_join_split_words(raw, expected):
+    # Literal lines of permanencia 2012 (page 1), permanencia 2014 (page 1) and
+    # avaliacion 2011 (lines 393-394 of the raw dump), after normalize_whitespace
+    assert join_split_words(raw) == expected
+
+
+def test_join_split_words_keeps_list_dashes():
+    # Literal lines 309-311 of the tfg-grei raw dump, after normalize_whitespace:
+    # the dash has no letter before it and a capital after it
+    raw = (
+        "2. Modalidade titor. Nesta modalidade:\n"
+        "-\n"
+        "A defensa pública será realizada na correspondente convocatoria publicada polo Centro\n"
+    )
+    assert join_split_words(raw) == raw
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["palabra-\nMaiúscula\n", "palabra-\n5\n"],
+    ids=["hyphen_before_capital", "hyphen_before_digit"],
+)
+def test_join_split_words_keeps_other_hyphens(raw):
+    # Synthetic: only a lowercase letter after the line break means a split word
+    assert join_split_words(raw) == raw
+
+
+def test_join_split_words_removes_stray_soft_hyphens():
+    # Synthetic: no soft hyphen in the corpus sits mid-line, but none may survive
+    assert join_split_words("pala\u00adbra\n") == "palabra\n"
+
+
+def _clean_dog_document(name: str) -> str:
+    """Clean every page of a DOG document and join the pages, as the pipeline will."""
+    pages = extract_pages(CURRENT_DIR / name)
+    cleaned = [normalize_whitespace(remove_dog_frame(normalize_whitespace(p))) for p in pages]
+    return "".join(cleaned)
+
+
+@pytest.mark.parametrize("name", DOG_DOCUMENTS)
+def test_join_split_words_on_real_documents(name):
+    text = join_split_words(_clean_dog_document(name))
+    assert SOFT_HYPHEN not in text, f"{name}: soft hyphen left"
+    lines = text.splitlines()
+    # lines[1:] is one shorter: zip stops at the last pair, as intended
+    for line, next_line in zip(lines, lines[1:], strict=False):
+        if line.endswith("-") and next_line[:1].islower():
+            pytest.fail(f"{name}: split word left: {line[-20:]!r} / {next_line[:20]!r}")
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("permanencia_2012-06-05_base.pdf", "Coordinación Universitaria"),
+        ("permanencia_2012-06-05_base.pdf", "poderá establecerse"),
+        ("avaliacion_2011-06-15_base.pdf", "poñer en marcha"),
+        ("permanencia_2014-11-03_mod.pdf", "aprobou modificar"),
+    ],
+    ids=["normal_hyphen", "across_pages", "n_tilde", "soft_hyphen"],
+)
+def test_join_split_words_rejoins_known_words(name, word):
+    assert word in join_split_words(_clean_dog_document(name))
