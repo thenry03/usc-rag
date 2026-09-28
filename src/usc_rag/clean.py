@@ -34,6 +34,10 @@ DOG_FRAME_LINES = (
     # Footer: "CVE-DOG: za2n3ie6-com9-v8d0-2mv8-jnpvfc1ti4n0"
     re.compile(r"CVE-DOG: [a-z0-9-]+"),
 )
+# Running header of the ETSE TFG regulation, printed at the top of every page
+TFG_GREI_HEADER_LINE = re.compile(r"REGULAMENTO TRABALLO FIN DE GRAO ENXEÑARÍA INFORMÁTICA")
+# A printed page number: a line with nothing but digits
+PAGE_NUMBER_LINE = re.compile(r"\d+")
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -44,6 +48,18 @@ def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> st
         if not any(pattern.fullmatch(line.strip()) for pattern in patterns)
     ]
     return "\n".join(kept) + "\n"
+
+
+def _drop_leading_page_number(text: str) -> str:
+    """Drop the first non-blank line of a page if it is only a page number."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip():
+            if PAGE_NUMBER_LINE.fullmatch(line.strip()):
+                # Remove this one line and then stop
+                del lines[i]
+            break
+    return "\n".join(lines) + "\n"
 
 
 def normalize_whitespace(text: str) -> str:
@@ -81,3 +97,14 @@ def remove_dog_frame(text: str) -> str:
     position on the page.
     """
     return _drop_matching_lines(text, DOG_FRAME_LINES)
+
+
+def remove_tfg_grei_frame(text: str) -> str:
+    """Drop the running header and the printed page number of the ETSE TFG regulation.
+
+    The header is a fixed line at the top of every page; the page number follows it,
+    sometimes after a blank line. The number is only removed at the top of the page,
+    so a line of digits inside the text would survive.
+    """
+    text = _drop_matching_lines(text, (TFG_GREI_HEADER_LINE,))
+    return _drop_leading_page_number(text)
