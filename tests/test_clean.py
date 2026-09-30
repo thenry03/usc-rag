@@ -2,6 +2,7 @@ import pytest
 
 from usc_rag.clean import (
     SOFT_HYPHEN,
+    join_chapter_titles,
     join_list_dashes,
     join_split_words,
     normalize_whitespace,
@@ -388,3 +389,63 @@ def test_join_list_dashes_on_the_real_document():
     items_before = sum(line.startswith("- ") for line in before)
     items_after = sum(line.startswith("- ") for line in after)
     assert items_after == items_before + dash_lines
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "CAPÍTULO\nIV.\nDA\nPROGRAMACIÓN\nDOCENTE\nE\nAVALIACIÓN\nDO\n"
+            "ESTUDANTADO DE ENSINANZAS QUE CONDUCEN Á OBTENCIÓN DUN TÍTULO\n"
+            "OFICIAL\n"
+            "\n"
+            "Artigo 10. Programación docente das ensinanzas universitarias que conducen á\n",
+            "CAPÍTULO IV. DA PROGRAMACIÓN DOCENTE E AVALIACIÓN DO ESTUDANTADO "
+            "DE ENSINANZAS QUE CONDUCEN Á OBTENCIÓN DUN TÍTULO OFICIAL\n"
+            "\n"
+            "Artigo 10. Programación docente das ensinanzas universitarias que conducen á\n",
+        ),
+        (
+            "CAPÍTULO\nX:\nORGANIZACIÓN,\nPROMOCIÓN\nE\nPARTICIPACIÓN\nEN\n"
+            "ACTIVIDADES CULTURAIS, ARTÍSTICAS, DEPORTIVAS, DE REPRESENTACIÓN\n"
+            "ESTUDANTIL, SOLIDARIAS E DE COOPERACIÓN\n"
+            "\n"
+            "Artigo 34. Actividades formativas, culturais, artísticas e deportivas\n",
+            "CAPÍTULO X: ORGANIZACIÓN, PROMOCIÓN E PARTICIPACIÓN EN ACTIVIDADES CULTURAIS, "
+            "ARTÍSTICAS, DEPORTIVAS, DE REPRESENTACIÓN ESTUDANTIL, SOLIDARIAS E DE COOPERACIÓN\n"
+            "\n"
+            "Artigo 34. Actividades formativas, culturais, artísticas e deportivas\n",
+        ),
+    ],
+    ids=["chapter_iv", "chapter_x"],
+)
+def test_join_chapter_titles(raw, expected):
+    # Literal lines 345-356 and 856-866 of the Estatuto raw dump, after normalize_whitespace
+    assert join_chapter_titles(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "CAPÍTULO I. ÁMBITO DE APLICACIÓN E PRINCIPIOS XERAIS.\n\nArtigo 1. Obxecto do Estatuto\n",
+        "Capítulo 1. Disposicións xerais\nArtigo 1. Obxecto\n",
+    ],
+    ids=["title_already_on_one_line", "lowercase_capitulo"],
+)
+def test_join_chapter_titles_leaves_other_lines_alone(raw):
+    # First: literal lines 45-47 of the Estatuto raw dump. Second: synthetic, in the
+    # style of tfg-grei ("Capítulo"), which the Estatuto rule must not touch
+    assert join_chapter_titles(raw) == raw
+
+
+def test_join_chapter_titles_on_the_real_document():
+    pages = extract_pages(CURRENT_DIR / "estatuto-estudantado_2019-11-28_base.pdf")
+    text = join_chapter_titles("".join(normalize_whitespace(page) for page in pages))
+    titles = [line for line in text.splitlines() if line.startswith("CAPÍTULO")]
+    assert len(titles) == 13
+    # No title may have swallowed the first article of its chapter
+    assert not any("Artigo" in title for title in titles)
+    # Every title has its number and its name on the same line
+    # At least three words: "CAPÍTULO", the number and at least one word of the
+    # chapter's name
+    assert all(len(title.split()) > 2 for title in titles)
