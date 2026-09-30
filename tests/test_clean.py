@@ -2,6 +2,7 @@ import pytest
 
 from usc_rag.clean import (
     SOFT_HYPHEN,
+    join_list_dashes,
     join_split_words,
     normalize_whitespace,
     remove_annotation_lines,
@@ -341,3 +342,49 @@ def test_join_split_words_on_real_documents(name):
 )
 def test_join_split_words_rejoins_known_words(name, word):
     assert word in join_split_words(_clean_dog_document(name))
+
+
+def test_join_list_dashes():
+    # Literal lines 309-314 of the tfg-grei raw dump, after normalize_whitespace
+    raw = (
+        "2. Modalidade titor. Nesta modalidade:\n"
+        "-\n"
+        "A defensa pública será realizada na correspondente convocatoria publicada polo Centro\n"
+        "indicando data, hora e lugar.\n"
+        "-\n"
+        "A cualificación máxima que poderá obterse nesta modalidade é de 8 puntos sobre 10.\n"
+    )
+    expected = (
+        "2. Modalidade titor. Nesta modalidade:\n"
+        "- A defensa pública será realizada na correspondente convocatoria publicada polo Centro\n"
+        "indicando data, hora e lugar.\n"
+        "- A cualificación máxima que poderá obterse nesta modalidade é de 8 puntos sobre 10.\n"
+    )
+    assert join_list_dashes(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["-\n\nTexto\n", "palabra-\nseguinte\n", "- Xa na mesma liña\n"],
+    ids=["dash_before_blank_line", "hyphen_at_end_of_word", "dash_already_joined"],
+)
+def test_join_list_dashes_leaves_other_dashes_alone(raw):
+    # Synthetic: only a line that is nothing but "-" followed by text on the
+    # next line is joined
+    assert join_list_dashes(raw) == raw
+
+
+def test_join_list_dashes_on_the_real_document():
+    pages = extract_pages(CURRENT_DIR / "tfg-grei_2025-10-24_consolidado.pdf")
+    text = "".join(
+        normalize_whitespace(remove_tfg_grei_frame(normalize_whitespace(page))) for page in pages
+    )
+    before = text.splitlines()
+    after = join_list_dashes(text).splitlines()
+    dash_lines = before.count("-")
+    assert dash_lines == 4
+    assert "-" not in after
+    # Every dash-only line becomes a "- " item; items already joined stay as they were
+    items_before = sum(line.startswith("- ") for line in before)
+    items_after = sum(line.startswith("- ") for line in after)
+    assert items_after == items_before + dash_lines
