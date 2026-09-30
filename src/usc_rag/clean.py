@@ -47,6 +47,9 @@ SOFT_HYPHEN = "\u00ad"
 # A word split across two lines: a letter, a hyphen (normal or soft), a line break
 # and a lowercase letter. The two letters are captured so they can be kept
 SPLIT_WORD = re.compile(rf"([{LETTER}])[-{SOFT_HYPHEN}]\n([{LOWERCASE}])")
+# A line that is only a list dash, followed by the item's text on the next line
+# The first character of that text is captured to put it back after "- "
+LIST_DASH_LINE = re.compile(r"^-\n(\S)", re.MULTILINE)
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -130,3 +133,16 @@ def join_split_words(text: str) -> str:
     text = SPLIT_WORD.sub(r"\1\2", text)
     # Any soft hyphen left is an invisible hint with no meaning in plain text
     return text.replace(SOFT_HYPHEN, "")
+
+
+def join_list_dashes(text: str) -> str:
+    """Put each list item on the same line as its dash.
+
+    Some PDFs extract the dash of a list item on a line of its own, with the item's
+    text on the next line; this joins them as "- Text". A dash followed by a blank
+    line is left alone, since there is no item text to join it to. Expects text
+    already through normalize_whitespace.
+    """
+    # Group \1 is the first character after the dash, the only
+    # part of the regular expression contained by ()
+    return LIST_DASH_LINE.sub(r"- \1", text)
