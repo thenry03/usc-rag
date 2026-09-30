@@ -50,6 +50,15 @@ SPLIT_WORD = re.compile(rf"([{LETTER}])[-{SOFT_HYPHEN}]\n([{LOWERCASE}])")
 # A line that is only a list dash, followed by the item's text on the next line
 # The first character of that text is captured to put it back after "- "
 LIST_DASH_LINE = re.compile(r"^-\n(\S)", re.MULTILINE)
+# An Estatuto chapter title: a line starting with "CAPÍTULO" plus every non-blank
+# line after it, up to the next blank line
+# ^CAPÍTULO: a line starting with "CAPÍTULO" (with MULTILINE, "^" is the start of ANY line)
+# \b:        word boundary, so that "CAPÍTULOS" does not match
+# .*:        the rest of that line ("." is any character except "\n")
+# (?:\n.+)*: zero or more times, a line break followed by a non-blank line ("." needs
+#            at least one character, so it stops at a blank line); "(?:" groups
+#            without capturing
+CHAPTER_TITLE = re.compile(r"^CAPÍTULO\b.*(?:\n.+)*", re.MULTILINE)
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -72,6 +81,11 @@ def _drop_leading_page_number(text: str) -> str:
                 del lines[i]
             break
     return "\n".join(lines) + "\n"
+
+
+def _join_match_lines(match: re.Match[str]) -> str:
+    """Join the lines of a regex match into one line, separated by spaces."""
+    return " ".join(match.group().splitlines())
 
 
 def normalize_whitespace(text: str) -> str:
@@ -146,3 +160,15 @@ def join_list_dashes(text: str) -> str:
     # Group \1 is the first character after the dash, the only
     # part of the regular expression contained by ()
     return LIST_DASH_LINE.sub(r"- \1", text)
+
+
+def join_chapter_titles(text: str) -> str:
+    """Put each chapter title of the Estatuto on a single line.
+
+    Long titles are justified in the PDF and come out one word per line. Everything
+    from a line starting with "CAPÍTULO" to the next blank line is joined with spaces.
+    Only for the Estatuto, where a blank line always follows the title: in a document
+    without blank lines between paragraphs, it would swallow the text that follows.
+    Expects text already through normalize_whitespace.
+    """
+    return CHAPTER_TITLE.sub(_join_match_lines, text)
