@@ -509,6 +509,10 @@ def test_join_list_dashes_leaves_other_dashes_alone(raw):
     assert join_list_dashes(raw) == raw
 
 
+# Dash-only lines of tfg-grei before join_list_dashes
+TFG_GREI_DASH_LINES = 4
+
+
 def test_join_list_dashes_on_the_real_document():
     pages = extract_pages(CURRENT_DIR / "tfg-grei_2025-10-24_consolidado.pdf")
     text = "".join(
@@ -517,7 +521,7 @@ def test_join_list_dashes_on_the_real_document():
     before = text.splitlines()
     after = join_list_dashes(text).splitlines()
     dash_lines = before.count("-")
-    assert dash_lines == 4
+    assert dash_lines == TFG_GREI_DASH_LINES
     assert "-" not in after
     # Every dash-only line becomes a "- " item; items already joined stay as they were
     items_before = sum(line.startswith("- ") for line in before)
@@ -572,14 +576,20 @@ def test_join_chapter_titles_leaves_other_lines_alone(raw):
     assert join_chapter_titles(raw) == raw
 
 
+# Chapters of the Estatuto
+ESTATUTO_CHAPTERS = 13
+# Fewest words a joined title can have: "CAPÍTULO", its number and one word of its name
+MIN_TITLE_WORDS = 3
+
+
 def test_join_chapter_titles_on_the_real_document():
     pages = extract_pages(CURRENT_DIR / "estatuto-estudantado_2019-11-28_base.pdf")
     text = join_chapter_titles("".join(normalize_whitespace(page) for page in pages))
     titles = [line for line in text.splitlines() if line.startswith("CAPÍTULO")]
-    assert len(titles) == 13
+    assert len(titles) == ESTATUTO_CHAPTERS
     # No title may have swallowed the first article of its chapter
     assert not any("Artigo" in title for title in titles)
     # Every title has its number and its name on the same line
     # At least three words: "CAPÍTULO", the number and at least one word of the
     # chapter's name
-    assert all(len(title.split()) > 2 for title in titles)
+    assert all(len(title.split()) >= MIN_TITLE_WORDS for title in titles)

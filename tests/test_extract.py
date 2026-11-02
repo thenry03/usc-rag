@@ -21,9 +21,15 @@ def test_every_document_yields_text(path):
     assert "".join(pages).strip(), "No text"
 
 
+# Page counts of two documents of the corpus
+PERMANENCIA_2012_PAGES = 5
+ASISTENCIA_PAGES = 10
+
+
 def test_pdf_page_counts():
-    assert len(extract_pages(CURRENT_DIR / "permanencia_2012-06-05_base.pdf")) == 5
-    assert len(extract_pages(CURRENT_DIR / "asistencia_2024-11-25_base.pdf")) == 10
+    path = CURRENT_DIR / "permanencia_2012-06-05_base.pdf"
+    assert len(extract_pages(path)) == PERMANENCIA_2012_PAGES
+    assert len(extract_pages(CURRENT_DIR / "asistencia_2024-11-25_base.pdf")) == ASISTENCIA_PAGES
 
 
 def test_transcription_is_a_single_page():
