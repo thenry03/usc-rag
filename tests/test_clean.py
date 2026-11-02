@@ -31,6 +31,13 @@ SEDE_DOCUMENTS = [
 ]
 
 
+def _starts_with_a_page_number(page: str) -> bool:
+    """Tell whether the first non-blank line of a cleaned page is only digits."""
+    lines = [line for line in page.splitlines() if line]
+    # .isdigit() returns True if all characters within a line are digits
+    return bool(lines) and lines[0].isdigit()
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -258,10 +265,9 @@ SEDE_FRAME_MARKERS = (
 def test_remove_sede_frame_on_every_page_of_real_documents(name):
     for number, page in enumerate(extract_pages(CURRENT_DIR / name), start=1):
         cleaned = remove_sede_frame(normalize_whitespace(page))
-        lines = [line for line in cleaned.splitlines() if line]
         for marker in SEDE_FRAME_MARKERS:
             assert marker not in cleaned, f"{name}, page {number}: {marker!r} left"
-        assert not lines or not lines[0].isdigit(), f"{name}, page {number}: page number left"
+        assert not _starts_with_a_page_number(cleaned), f"{name}, page {number}: page number left"
 
 
 @pytest.mark.parametrize(
@@ -343,10 +349,8 @@ def test_remove_tfg_grei_frame_on_every_page_of_the_real_document():
     pages = extract_pages(CURRENT_DIR / "tfg-grei_2025-10-24_consolidado.pdf")
     cleaned = [remove_tfg_grei_frame(normalize_whitespace(page)) for page in pages]
     for number, page in enumerate(cleaned, start=1):
-        lines = [line for line in page.splitlines() if line]
         assert TFG_GREI_HEADER not in page, f"Page {number}: header left"
-        # .isdigit() returns True if all characters within a line are digits
-        assert not lines or not lines[0].isdigit(), f"Page {number}: page number left"
+        assert not _starts_with_a_page_number(page), f"Page {number}: page number left"
     # The title of the regulation looks like the header but must survive
     assert "REGULAMENTO DO TRABALLO FIN DE GRAO" in cleaned[0]
 
