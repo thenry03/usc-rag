@@ -95,11 +95,32 @@ def clean_document(path: Path) -> str:
     for rule in COMMON_RULES + profile.document_rules:
         text = rule(text)
     # 6. A last tidy-up, so the output always meets the format contract
-    return normalize_whitespace(text)
+    text = normalize_whitespace(text)
+    # A scanned PDF, or a document with every page dropped, must not become an empty file
+    if not text.strip():
+        raise ValueError(f"No text left after cleaning: {path.name}")
+    return text
+
+
+def _check_corpus_matches_profiles() -> None:
+    """Raise ValueError unless data/current/ and PROFILES list the same documents.
+
+    Without this, write_all, which goes through PROFILES, would silently skip a new document.
+    """
+    on_disk = {path.name for path in CURRENT_DIR.iterdir() if path.suffix in {".pdf", ".txt"}}
+    missing_on_disk = sorted(set(PROFILES) - on_disk)
+    without_profile = sorted(on_disk - set(PROFILES))
+    if missing_on_disk or without_profile:
+        raise ValueError(
+            f"{CURRENT_DIR} does not match PROFILES. "
+            f"Missing documents: {missing_on_disk}. Documents without a profile: {without_profile}."
+        )
 
 
 def write_all(output_dir: Path = PROCESSED_TEXT_DIR) -> list[Path]:
     """Clean every document and write it as UTF-8 text with Unix line endings."""
+    # Before writing anything, so that a mismatch leaves the output as it was
+    _check_corpus_matches_profiles()
     # Creates dir if it doesn't exist, including parent dirs
     output_dir.mkdir(parents=True, exist_ok=True)
     written = []
