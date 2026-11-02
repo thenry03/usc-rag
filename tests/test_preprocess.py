@@ -1,3 +1,4 @@
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -21,13 +22,22 @@ FRAME_MARKERS = (
 )
 
 
+# Text that only survives if a cleaning rule was not applied: a transcription annotation
+# and the certification page of the e-office. They are not frames: frames are repeated on
+# every page, and these appear once
+UNAPPLIED_RULE_MARKERS = ("[Sinatura", "CERTIFICO")
+
+
 def contract_problems(text: str) -> list[str]:
-    """List every way a cleaned text breaks the output format contract."""
+    """List the ways a cleaned text breaks the checks of the output format contract.
+
+    It only finds the problems it looks for: a text with none is not proven clean.
+    """
     # 1. Fast global validations
     problems = [
         # Returns description of the problem if condition is met
-        desc
-        for cond, desc in [
+        description
+        for condition, description in [
             (not text.strip(), "empty"),
             (text.startswith("\n"), "starts with a blank line"),
             (
@@ -37,31 +47,62 @@ def contract_problems(text: str) -> list[str]:
             ("\n\n\n" in text, "two blank lines in a row"),
             (SOFT_HYPHEN in text, "soft hyphen left"),
             (any("\ufb00" <= char <= "\ufb06" for char in text), "ligature left"),
+            # Cc: control characters such as "\x10". Cf: invisible ones such as U+200B
+            (
+                any(char != "\n" and unicodedata.category(char) in {"Cc", "Cf"} for char in text),
+                "control or format character left",
+            ),
         ]
-        if cond
+        if condition
     ]
 
     # 2. Individual line validations
     lines = text.splitlines()
-    for num, line in enumerate(lines, start=1):
+    for line_number, line in enumerate(lines, start=1):
         if line != line.strip():
-            problems.append(f"line {num}: whitespace left at the edges")
+            problems.append(f"line {line_number}: whitespace left at the edges")
         if "  " in line:
-            problems.append(f"line {num}: double space left")
+            problems.append(f"line {line_number}: double space left")
         if line.isdigit():
-            problems.append(f"line {num}: page number left")
+            problems.append(f"line {line_number}: page number left")
+        if line == "-":
+            problems.append(f"line {line_number}: list dash left on its own")
+        if line == "CAPÍTULO":
+            problems.append(f"line {line_number}: chapter title left split")
 
     # 3. Consecutive line validations
-    for l1, l2 in zip(lines, lines[1:], strict=False):
-        if l1.endswith("-") and l2[:1].islower():
-            problems.append(f"split word left: '{l1.split()[-1]}' / '{l2.split()[0]}'")
+    for line, next_line in zip(lines, lines[1:], strict=False):
+        if line.endswith("-") and next_line[:1].islower():
+            problems.append(f"split word left: '{line.split()[-1]}' / '{next_line.split()[0]}'")
 
     # 4. Frame markers
     for marker in FRAME_MARKERS:
         if marker in text:
             problems.append(f"frame left: {marker!r}")
 
+    # 5. Markers of rules that were not applied
+    for marker in UNAPPLIED_RULE_MARKERS:
+        if marker in text:
+            problems.append(f"rule not applied: {marker!r}")
+
     return problems
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("\x10\nTexto\n", "control or format character left"),
+        ("Tex\u200bto\n", "control or format character left"),
+        ("-\nTexto\n", "line 1: list dash left on its own"),
+        ("CAPÍTULO\nI.\n", "line 1: chapter title left split"),
+        ("[Sinatura]\n", "rule not applied: '[Sinatura'"),
+        ("CERTIFICO que\n", "rule not applied: 'CERTIFICO'"),
+    ],
+    ids=["control_char", "format_char", "lone_dash", "lone_chapter", "annotation", "certification"],
+)
+def test_contract_problems_finds(text, expected):
+    # Synthetic: the contract is what catches a rule that is not applied, so it is tested too
+    assert expected in contract_problems(text)
 
 
 def test_every_document_has_a_profile():
