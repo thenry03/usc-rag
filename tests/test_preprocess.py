@@ -1,11 +1,12 @@
 import unicodedata
 from pathlib import Path
 
+import pymupdf
 import pytest
 
 from usc_rag.clean import SOFT_HYPHEN
 from usc_rag.config import CURRENT_DIR
-from usc_rag.preprocess import PROFILES, write_all
+from usc_rag.preprocess import DOG, PROFILES, SEDE, TRANSCRIPTION, clean_document, write_all
 
 # Text that only appears in the frames of the DOG, the e-office and the ETSE
 # regulation, searched as plain substrings, independently of the cleaning patterns
@@ -108,6 +109,64 @@ def test_contract_problems_finds(text, expected):
 def test_every_document_has_a_profile():
     on_disk = {path.name for path in CURRENT_DIR.iterdir() if path.suffix in {".pdf", ".txt"}}
     assert set(PROFILES) == on_disk
+
+
+def test_clean_document_rejects_a_pdf_without_text(tmp_path, monkeypatch):
+    # Synthetic: a PDF with a blank page, like a scanned document without a text layer
+    path = tmp_path / "blank.pdf"
+    with pymupdf.open() as document:
+        document.new_page()
+        document.save(path)
+    # setitem undoes itself after the test, so the real PROFILES stays as it was
+    monkeypatch.setitem(PROFILES, path.name, DOG)
+    with pytest.raises(ValueError, match="blank.pdf"):
+        clean_document(path)
+
+
+def test_clean_document_rejects_a_document_with_every_page_dropped(tmp_path, monkeypatch):
+    # Synthetic: the only page looks like an e-office certification
+    path = tmp_path / "certification.txt"
+    path.write_text("CERTIFICO que\n", encoding="utf-8")
+    monkeypatch.setitem(PROFILES, path.name, SEDE)
+    with pytest.raises(ValueError, match="certification.txt"):
+        clean_document(path)
+
+
+@pytest.fixture
+def small_corpus(tmp_path, monkeypatch) -> Path:
+    """Point the pipeline at a temporary corpus of one document, away from data/current/."""
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    (corpus / "a.txt").write_text("Texto\n", encoding="utf-8")
+    monkeypatch.setattr("usc_rag.preprocess.CURRENT_DIR", corpus)
+    monkeypatch.setattr("usc_rag.preprocess.PROFILES", {"a.txt": TRANSCRIPTION})
+    return corpus
+
+
+def test_write_all_rejects_a_document_without_profile(small_corpus, tmp_path):
+    (small_corpus / "new.pdf").write_bytes(b"")
+    target = tmp_path / "output"
+    with pytest.raises(ValueError, match=r"without a profile: \['new\.pdf'\]"):
+        write_all(target)
+    # Nothing is written, not even the directory
+    assert not target.exists()
+
+
+def test_write_all_rejects_a_profile_without_document(small_corpus, tmp_path, monkeypatch):
+    # "a.txt" comes first and exists: it must not be written before the error either
+    profiles = {"a.txt": TRANSCRIPTION, "gone.pdf": DOG}
+    monkeypatch.setattr("usc_rag.preprocess.PROFILES", profiles)
+    target = tmp_path / "output"
+    with pytest.raises(ValueError, match=r"Missing documents: \['gone\.pdf'\]"):
+        write_all(target)
+    assert not target.exists()
+
+
+def test_write_all_ignores_other_files_in_the_corpus(small_corpus, tmp_path):
+    # A LibreOffice lock file is not a document
+    (small_corpus / ".~lock.a.txt#").write_bytes(b"")
+    written = write_all(tmp_path / "output")
+    assert [path.name for path in written] == ["a.txt"]
 
 
 # scope="module": the 12 documents are cleaned once, and every test below reuses them
