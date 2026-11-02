@@ -98,7 +98,8 @@ def test_remove_annotation_lines_in_a_signature_block():
 
 
 def test_remove_annotation_lines_leaves_blank_lines_to_normalization():
-    # Literal lines 1-2 of permanencia_2013-05-30_correccion.txt
+    # Literal lines 1-2 and the start of line 3 (cut short) of
+    # permanencia_2013-05-30_correccion.txt
     raw = (
         "[Selo de saída do Rexistro Xeral da Universidade de Santiago de Compostela, "
         "Campus Santiago: R00001 Nº 2013/5252, 03/06/2013 12:58:00]\n"
@@ -360,9 +361,10 @@ def test_expand_ligatures():
 
 
 def test_expand_ligatures_keeps_ordinal_indicators():
-    # Literal lines of the transcriptions and the e-office certification: "º" and "ª"
-    # must survive (NFKC normalization would turn them into "o" and "a")
-    text = "Vº e Prace\nDULCE Mª GARCÍA MELLA\n"
+    # Literal lines of permanencia_2015-05-08_mod.txt and of page 1 of
+    # asistencia_2024-11-25_base.pdf: "º" and "ª" must survive (NFKC normalization would
+    # turn them into "o" and "a")
+    text = "Vº e Prace\nDULCE Mª GARCÍA MELLA, SECRETARIA XERAL DA UNIVERSIDADE DE SANTIAGO DE\n"
     assert expand_ligatures(text) == text
 
 
@@ -430,7 +432,7 @@ def test_join_split_words_removes_stray_soft_hyphens():
 
 
 def _clean_dog_document(name: str) -> str:
-    """Clean every page of a DOG document and join the pages, as the pipeline will."""
+    """Clean every page of a DOG document and join the pages, before the common rules."""
     pages = extract_pages(CURRENT_DIR / name)
     cleaned = [normalize_whitespace(remove_dog_frame(normalize_whitespace(page))) for page in pages]
     return "".join(cleaned)
