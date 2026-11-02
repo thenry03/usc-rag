@@ -36,6 +36,7 @@ def contract_problems(text: str) -> list[str]:
             ),
             ("\n\n\n" in text, "two blank lines in a row"),
             (SOFT_HYPHEN in text, "soft hyphen left"),
+            (any("\ufb00" <= char <= "\ufb06" for char in text), "ligature left"),
         ]
         if cond
     ]

@@ -2,6 +2,7 @@ import pytest
 
 from usc_rag.clean import (
     SOFT_HYPHEN,
+    expand_ligatures,
     is_sede_extra_page,
     join_chapter_titles,
     join_list_dashes,
@@ -515,3 +516,17 @@ def test_is_sede_extra_page_drops_only_the_first_and_last_pages(name):
     ]
     # The certification is always the first page (1) and the signatures the last one (len(pages))
     assert extra == [1, len(pages)]
+
+
+def test_expand_ligatures():
+    # Literal line of avaliacion_2025-04-30_mod.pdf, written with "\ufb01" because the
+    # ligature looks exactly like "fi" on screen
+    raw = "as súas cuali\ufb01cacións nos prazos establecidos.\n"
+    assert expand_ligatures(raw) == "as súas cualificacións nos prazos establecidos.\n"
+
+
+def test_expand_ligatures_keeps_ordinal_indicators():
+    # Literal lines of the transcriptions and the e-office certification: "º" and "ª"
+    # must survive (NFKC normalization would turn them into "o" and "a")
+    text = "Vº e Prace\nDULCE Mª GARCÍA MELLA\n"
+    assert expand_ligatures(text) == text
