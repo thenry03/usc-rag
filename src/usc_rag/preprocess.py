@@ -104,7 +104,7 @@ def write_all(output_dir: Path = PROCESSED_TEXT_DIR) -> list[Path]:
         target = output_dir / f"{source.stem}.txt"
         # Writes text with tildes and "ñ" and Unix end of lines
         # newline="\n": always LF, even if this runs on Windows
-        target.write_text(clean_document(source), encoding="UTF-8", newline="\n")
+        target.write_text(clean_document(source), encoding="utf-8", newline="\n")
         written.append(target)
     return written
 
