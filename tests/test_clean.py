@@ -8,6 +8,7 @@ from usc_rag.clean import (
     normalize_whitespace,
     remove_annotation_lines,
     remove_dog_frame,
+    remove_sede_frame,
     remove_tfg_grei_frame,
 )
 from usc_rag.config import CURRENT_DIR
@@ -449,3 +450,55 @@ def test_join_chapter_titles_on_the_real_document():
     # At least three words: "CAPÍTULO", the number and at least one word of the
     # chapter's name
     assert all(len(title.split()) > 2 for title in titles)
+
+
+# Documents signed through the USC e-office (sede electrónica)
+SEDE_DOCUMENTS = [
+    "asistencia_2024-11-25_base.pdf",
+    "avaliacion_2025-04-30_mod.pdf",
+    "tfg-usc_2024-07-24_consolidado.pdf",
+]
+
+# The 5 frame lines at the bottom of page 3 of asistencia_2024-11-25_base.pdf
+SEDE_FRAME = (
+    "Documento asinado dixitalmente e accesible en:/Documento firmado digitalmente y "
+    "accesible en:/Digitally signed document with accessibility at:\n"
+    "https://sede.usc.es/csv/D281-9F1A-4232-AF99\n"
+    "Ver detalle da sinatura na derradeira páxina/Ver detalle de la firma en la última "
+    "página/See detail of the signature on the last page\n"
+    "CSV: D281-9F1A-4232-AF99\n"
+    "3 / 10\n"
+)
+
+
+def test_remove_sede_frame():
+    # Literal start and end of page 3 of asistencia_2024-11-25_base.pdf, after
+    # normalize_whitespace (the middle of the page is left out)
+    raw = "2\n\nestudantado, sendo a programación docente de cada materia a que determina\n"
+    expected = "\nestudantado, sendo a programación docente de cada materia a que determina\n"
+    assert remove_sede_frame(raw + SEDE_FRAME) == expected
+
+
+def test_remove_sede_frame_keeps_fractions_inside_a_line():
+    # Synthetic: "\d+ / \d+" must only match a WHOLE line, not part of one
+    text = "Texto\nasistencia a 3 / 4 sesións\n"
+    assert remove_sede_frame(text) == text
+
+
+# Text that only appears in the e-office frame, searched as plain substrings,
+# independently of the patterns in SEDE_FRAME_LINES
+SEDE_FRAME_MARKERS = (
+    "Documento asinado dixitalmente e accesible",
+    "sede.usc.es/csv",
+    "CSV: ",
+)
+
+
+@pytest.mark.parametrize("name", SEDE_DOCUMENTS)
+def test_remove_sede_frame_on_every_page_of_real_documents(name):
+    for number, page in enumerate(extract_pages(CURRENT_DIR / name), start=1):
+        cleaned = remove_sede_frame(normalize_whitespace(page))
+        lines = [line for line in cleaned.splitlines() if line]
+        for marker in SEDE_FRAME_MARKERS:
+            assert marker not in cleaned, f"{name}, page {number}: {marker!r} left"
+        assert not lines or not lines[0].isdigit(), f"{name}, page {number}: page number left"
