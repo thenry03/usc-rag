@@ -1,3 +1,5 @@
+"""Tests for the raw extraction of the documents in data/current/."""
+
 import pytest
 
 from usc_rag.config import CURRENT_DIR

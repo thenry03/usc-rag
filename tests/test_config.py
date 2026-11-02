@@ -1,3 +1,5 @@
+"""Checks that the paths of the config module point to existing data."""
+
 from usc_rag import config
 
 

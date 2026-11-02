@@ -8,6 +8,7 @@ from usc_rag.config import CURRENT_DIR, EXCLUDED_DIR, QUESTIONS_CSV, SCANNED_DIR
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
+    """Read a CSV file as a list of rows, each one a dict keyed by column name."""
     # Opens either data/sources.csv or data/questions.csv
     with open(path, encoding="utf-8", newline="") as csv_file:
         # 1. fieldnames: ["id", "question", "language", ...]
@@ -18,6 +19,7 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 
 
 def files_in(folder: Path) -> set[str]:
+    """Return the names of the files in a folder."""
     # Iterates folder and extracts file names
     return {path.name for path in folder.iterdir() if path.is_file()}
 

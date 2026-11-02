@@ -1,3 +1,5 @@
+"""Tests for the cleaning rules, on literal and synthetic text and on real documents."""
+
 import pytest
 
 from usc_rag.clean import (

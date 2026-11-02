@@ -1,3 +1,5 @@
+"""Tests for the phase 1 pipeline: profiles, errors and the output format contract."""
+
 import unicodedata
 from pathlib import Path
 
@@ -172,6 +174,7 @@ def test_write_all_ignores_other_files_in_the_corpus(small_corpus, tmp_path):
 # scope="module": the 12 documents are cleaned once, and every test below reuses them
 @pytest.fixture(scope="module")
 def output_dir(tmp_path_factory) -> Path:
+    """Clean the real corpus into a temporary directory and return that directory."""
     # Creates temporary directory so no actual files in data/processed/text are affected
     directory = tmp_path_factory.mktemp("text")
     write_all(directory)

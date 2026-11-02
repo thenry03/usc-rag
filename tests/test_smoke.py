@@ -1,3 +1,5 @@
+"""Smoke test: the package can be imported at all."""
+
 import usc_rag
 
 
