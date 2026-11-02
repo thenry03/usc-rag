@@ -10,15 +10,17 @@ from typing import cast
 
 import pymupdf
 
+from usc_rag.config import SUPPORTED_SUFFIXES
+
 
 def extract_pages(path: Path) -> list[str]:
     """Return the raw text of each page of a document."""
+    if path.suffix not in SUPPORTED_SUFFIXES:
+        raise ValueError(f"Unsupported file type: {path.name}")
     if path.suffix == ".pdf":
         # Opens the current PDF and returns a Document type object
         with pymupdf.open(path) as document:
             # Iterates through pages and extracts text
             return [cast(str, page.get_text("text")) for page in document]
-    if path.suffix == ".txt":
-        # Reads the entire file as a single string
-        return [path.read_text(encoding="utf-8")]
-    raise ValueError(f"Unsupported file type: {path.name}")
+    # Reads the entire file as a single string
+    return [path.read_text(encoding="utf-8")]

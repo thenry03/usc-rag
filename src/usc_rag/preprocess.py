@@ -24,7 +24,7 @@ from usc_rag.clean import (
     remove_sede_frame,
     remove_tfg_grei_frame,
 )
-from usc_rag.config import CURRENT_DIR, PROCESSED_TEXT_DIR, PROJECT_ROOT
+from usc_rag.config import CURRENT_DIR, PROCESSED_TEXT_DIR, PROJECT_ROOT, SUPPORTED_SUFFIXES
 from usc_rag.extract import extract_pages
 
 # A text rule that takes text and returns the cleaned text
@@ -111,7 +111,7 @@ def _check_corpus_matches_profiles() -> None:
 
     Without this, write_all, which goes through PROFILES, would silently skip a new document.
     """
-    on_disk = {path.name for path in CURRENT_DIR.iterdir() if path.suffix in {".pdf", ".txt"}}
+    on_disk = {path.name for path in CURRENT_DIR.iterdir() if path.suffix in SUPPORTED_SUFFIXES}
     missing_on_disk = sorted(set(PROFILES) - on_disk)
     without_profile = sorted(on_disk - set(PROFILES))
     if missing_on_disk or without_profile:
