@@ -59,7 +59,7 @@ ESTATUTO = Profile(document_rules=(join_chapter_titles,))
 TRANSCRIPTION = Profile(page_rules=(remove_annotation_lines,))
 
 # Every document in data/current/ and its type. A new document must be added here:
-# a test fails if one is missing
+# both write_all and a test fail if one is missing
 PROFILES: dict[str, Profile] = {
     "asistencia_2024-11-25_base.pdf": SEDE,
     "avaliacion_2011-06-15_base.pdf": DOG,
