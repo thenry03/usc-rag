@@ -2,6 +2,7 @@ import pytest
 
 from usc_rag.clean import (
     SOFT_HYPHEN,
+    is_sede_extra_page,
     join_chapter_titles,
     join_list_dashes,
     join_split_words,
@@ -502,3 +503,15 @@ def test_remove_sede_frame_on_every_page_of_real_documents(name):
         for marker in SEDE_FRAME_MARKERS:
             assert marker not in cleaned, f"{name}, page {number}: {marker!r} left"
         assert not lines or not lines[0].isdigit(), f"{name}, page {number}: page number left"
+
+
+@pytest.mark.parametrize("name", SEDE_DOCUMENTS)
+def test_is_sede_extra_page_drops_only_the_first_and_last_pages(name):
+    pages = list(extract_pages(CURRENT_DIR / name))
+    extra = [
+        number
+        for number, page in enumerate(pages, start=1)
+        if is_sede_extra_page(normalize_whitespace(page))
+    ]
+    # The certification is always the first page (1) and the signatures the last one (len(pages))
+    assert extra == [1, len(pages)]
