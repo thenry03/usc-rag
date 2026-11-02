@@ -15,8 +15,6 @@ DOCUMENTS = sorted(CURRENT_DIR.iterdir())
 @pytest.mark.parametrize("path", DOCUMENTS, ids=lambda path: path.name)
 def test_every_document_yields_text(path):
     pages = extract_pages(path)
-    # The list must not be empty
-    assert pages, "No pages"
     # Some non-whitespace text must remain
     assert "".join(pages).strip(), "No text"
 
@@ -40,8 +38,8 @@ def test_unsupported_file_type_is_rejected(tmp_path):
     # tmp_path: pytest fixture, a fresh temporary directory deleted after the test
     path = tmp_path / "notes.docx"
     # Content is irrelevant: the file is rejected by its extension alone
-    path.write_text("x")
+    path.write_text("x", encoding="utf-8")
     # extract_pages(path) is expected to raise a ValueError
     # If not, something went wrong
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="notes.docx"):
         extract_pages(path)

@@ -1,5 +1,7 @@
 """Tests for the cleaning rules, on literal and synthetic text and on real documents."""
 
+from itertools import pairwise
+
 import pytest
 
 from usc_rag.clean import (
@@ -216,7 +218,7 @@ def test_remove_dog_frame_on_every_page_of_real_documents(name):
 
 @pytest.mark.parametrize("name", SEDE_DOCUMENTS)
 def test_is_sede_extra_page_drops_only_the_first_and_last_pages(name):
-    pages = list(extract_pages(CURRENT_DIR / name))
+    pages = extract_pages(CURRENT_DIR / name)
     extra = [
         number
         for number, page in enumerate(pages, start=1)
@@ -459,8 +461,7 @@ def test_join_split_words_on_real_documents(name):
     text = join_split_words(_clean_dog_document(name))
     assert SOFT_HYPHEN not in text, f"{name}: soft hyphen left"
     lines = text.splitlines()
-    # lines[1:] is one shorter: zip stops at the last pair, as intended
-    for line, next_line in zip(lines, lines[1:], strict=False):
+    for line, next_line in pairwise(lines):
         if line.endswith("-") and next_line[:1].islower():
             pytest.fail(f"{name}: split word left: {line[-20:]!r} / {next_line[:20]!r}")
 

@@ -32,15 +32,14 @@ def test_csv_files_use_unix_line_endings():
 
 # topic_YYYY-MM-DD_type.ext, e.g. avaliacion_2025-04-30_mod.pdf
 # r:   regular expression indicator
-# ^:   start
 # +:   one or more of the described elements
 # \d:  any digit from 0 to 9
 # {X}: exactly X of the described elements
 FILENAME_PATTERN = re.compile(  # prepares expression once to reuse it
-    r"^[a-z0-9-]+"  # topic: lowercase letters, digits, hyphens
+    r"[a-z0-9-]+"  # topic: lowercase letters, digits, hyphens
     r"_\d{4}-\d{2}-\d{2}"  # approval date
     r"_(base|mod|correccion|transitorio|consolidado)"  # document type
-    r"\.(pdf|txt)$"  # extension
+    r"\.(pdf|txt)"  # extension
 )
 
 
@@ -50,7 +49,7 @@ def test_document_names_follow_convention():
         for name in files_in(folder):
             # Checks if files respect the defined filename pattern
             # If not, the assert fails with the file's path in the message
-            assert FILENAME_PATTERN.match(name), f"{folder.name}/{name}"
+            assert FILENAME_PATTERN.fullmatch(name), f"{folder.name}/{name}"
 
 
 def test_sources_csv_matches_files_on_disk():

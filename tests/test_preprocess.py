@@ -1,6 +1,7 @@
 """Tests for the phase 1 pipeline: profiles, errors and the output format contract."""
 
 import unicodedata
+from itertools import pairwise
 from pathlib import Path
 
 import pymupdf
@@ -74,7 +75,7 @@ def contract_problems(text: str) -> list[str]:
             problems.append(f"line {line_number}: chapter title left split")
 
     # 3. Consecutive line validations
-    for line, next_line in zip(lines, lines[1:], strict=False):
+    for line, next_line in pairwise(lines):
         if line.endswith("-") and next_line[:1].islower():
             problems.append(f"split word left: '{line.split()[-1]}' / '{next_line.split()[0]}'")
 
