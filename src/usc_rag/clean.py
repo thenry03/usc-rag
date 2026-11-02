@@ -74,6 +74,11 @@ SEDE_FRAME_LINES = (
     # Page counter of the signed PDF: "3 / 10"
     re.compile(r"\d+ / \d+"),
 )
+# Pages that the e-office adds around the norm: the certification of the Secretaría
+# Xeral ("CERTIFICO, ...") and the closing page with the digital signatures
+# |: "or", so the page is dropped if either text appears anywhere in it
+# \b: word boundaries, so "CERTIFICO" must be a whole word (and uppercase)
+SEDE_EXTRA_PAGE = re.compile(r"\bCERTIFICO\b|Sinaturas dixitais / Firmas digitales")
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -197,3 +202,13 @@ def remove_sede_frame(text: str) -> str:
     """
     text = _drop_matching_lines(text, SEDE_FRAME_LINES)
     return _drop_leading_page_number(text)
+
+
+def is_sede_extra_page(text: str) -> bool:
+    """Tell whether a page was added by the e-office and is not part of the norm.
+
+    The e-office wraps norms between a certification of the Secretaría Xeral and a
+    page with the digital signatures.
+    """
+    # .search(): the text may be anywhere in the page (fullmatch would need the whole page)
+    return SEDE_EXTRA_PAGE.search(text) is not None
