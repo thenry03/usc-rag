@@ -382,7 +382,7 @@ def test_expand_ligatures_keeps_ordinal_indicators():
         ),
         (
             "Mediante Acordo do 3 de novembro do 2014, "
-            "o Consello Social da Universidade apro\u00ad\n"
+            f"o Consello Social da Universidade apro{SOFT_HYPHEN}\n"
             "bou modificar a normativa de permanencia "
             "nas titulacións de grao e de máster engadindo\n",
             "Mediante Acordo do 3 de novembro do 2014, "
@@ -444,7 +444,7 @@ def test_join_split_words_keeps_other_hyphens(raw):
 
 def test_join_split_words_removes_stray_soft_hyphens():
     # Synthetic: no soft hyphen in the corpus sits mid-line, but none may survive
-    assert join_split_words("pala\u00adbra\n") == "palabra\n"
+    assert join_split_words(f"pala{SOFT_HYPHEN}bra\n") == "palabra\n"
 
 
 def _clean_dog_document(name: str) -> str:
