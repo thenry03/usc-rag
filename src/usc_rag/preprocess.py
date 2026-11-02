@@ -36,8 +36,7 @@ class Profile:
     """The cleaning rules of one document type."""
 
     # Applied to each page on its own (headers, footers and page numbers)
-    # (remove_dog_frame,) is  a tuple containing one rule
-    # (join_split_words, join_list_dashes) is a tuple containing two rules
+    # (remove_dog_frame,) is a tuple with one rule; () is a tuple with none
     page_rules: tuple[Rule, ...] = ()
     # Applied once to the whole document, after the common rules
     document_rules: tuple[Rule, ...] = ()
@@ -115,6 +114,6 @@ def main() -> None:
         print(path.relative_to(PROJECT_ROOT))
 
 
-# Only when run as command, not when imported (for example, by the tests)
+# Only when run as a command, not when imported (for example, by the tests)
 if __name__ == "__main__":
     main()
