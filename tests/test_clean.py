@@ -179,6 +179,12 @@ def test_remove_dog_frame_keeps_the_signing_date():
     assert remove_dog_frame(raw) == raw
 
 
+def test_remove_dog_frame_keeps_other_text_after_the_legal_deposit():
+    # Synthetic: only the DOG URL may follow the legal deposit on its line, not any other word
+    line = "Depósito legal C.494-1998 texto\n"
+    assert remove_dog_frame(line) == line
+
+
 def test_remove_dog_frame_publication_date_in_june():
     # Synthetic: none of the five DOG headers in the corpus is dated in June ("xuño")
     assert remove_dog_frame("Luns, 3 de xuño de 2013\nTexto\n") == "Texto\n"
