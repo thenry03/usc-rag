@@ -5,7 +5,7 @@ import pymupdf
 import pytest
 
 from usc_rag.clean import SOFT_HYPHEN
-from usc_rag.config import CURRENT_DIR
+from usc_rag.config import CURRENT_DIR, SUPPORTED_SUFFIXES
 from usc_rag.preprocess import DOG, PROFILES, SEDE, TRANSCRIPTION, clean_document, write_all
 
 # Text that only appears in the frames of the DOG, the e-office and the ETSE
@@ -107,7 +107,7 @@ def test_contract_problems_finds(text, expected):
 
 
 def test_every_document_has_a_profile():
-    on_disk = {path.name for path in CURRENT_DIR.iterdir() if path.suffix in {".pdf", ".txt"}}
+    on_disk = {path.name for path in CURRENT_DIR.iterdir() if path.suffix in SUPPORTED_SUFFIXES}
     assert set(PROFILES) == on_disk
 
 
