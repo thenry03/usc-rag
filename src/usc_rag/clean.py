@@ -59,6 +59,21 @@ LIST_DASH_LINE = re.compile(r"^-\n(\S)", re.MULTILINE)
 #            at least one character, so it stops at a blank line); "(?:" groups
 #            without capturing
 CHAPTER_TITLE = re.compile(r"^CAPÍTULO\b.*(?:\n.+)*", re.MULTILINE)
+# Lines of the frame that the USC e-office (sede electrónica) prints on every page
+# of a signed document: the verification notice, its URL, the CSV code and the
+# page counter. As with the DOG, they are matched as whole lines
+SEDE_FRAME_LINES = (
+    # "Documento asinado dixitalmente e accesible en:/Documento firmado ..." (3 languages)
+    re.compile(r"Documento asinado dixitalmente e accesible en:.*"),
+    # Verification URL: "https://sede.usc.es/csv/D281-9F1A-4232-AF99"
+    re.compile(r"https://sede\.usc\.es/csv/[A-Z0-9-]+"),
+    # "Ver detalle da sinatura na derradeira páxina/Ver detalle de la firma ..." (3 languages)
+    re.compile(r"Ver detalle da sinatura na derradeira páxina.*"),
+    # CSV code: "CSV: D281-9F1A-4232-AF99"
+    re.compile(r"CSV: [A-Z0-9-]+"),
+    # Page counter of the signed PDF: "3 / 10"
+    re.compile(r"\d+ / \d+"),
+)
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -172,3 +187,13 @@ def join_chapter_titles(text: str) -> str:
     Expects text already through normalize_whitespace.
     """
     return CHAPTER_TITLE.sub(_join_match_lines, text)
+
+
+def remove_sede_frame(text: str) -> str:
+    """Drop the frame that the USC e-office prints on every page of a signed document.
+
+    The frame lines are removed first and then the printed page number of the norm,
+    so the number is still found if a frame line ever comes before it.
+    """
+    text = _drop_matching_lines(text, SEDE_FRAME_LINES)
+    return _drop_leading_page_number(text)
