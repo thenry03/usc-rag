@@ -44,6 +44,20 @@ LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜ"
 LOWERCASE = "a-zñáéíóúü"
 # Invisible hint that marks where a word might be hyphenated
 SOFT_HYPHEN = "\u00ad"
+# Typographic ligatures: letters drawn as one character ("ﬁ" is not the same as "fi")
+# Each one is replaced by its separate letters
+# Only "ﬁ" appears, but the whole block is covered
+LIGATURES = str.maketrans(
+    {
+        "\ufb00": "ff",
+        "\ufb01": "fi",
+        "\ufb02": "fl",
+        "\ufb03": "ffi",
+        "\ufb04": "ffl",
+        "\ufb05": "st",
+        "\ufb06": "st",
+    }
+)
 # A word split across two lines: a letter, a hyphen (normal or soft), a line break
 # and a lowercase letter. The two letters are captured so they can be kept
 SPLIT_WORD = re.compile(rf"([{LETTER}])[-{SOFT_HYPHEN}]\n([{LOWERCASE}])")
@@ -167,6 +181,15 @@ def join_split_words(text: str) -> str:
     text = SPLIT_WORD.sub(r"\1\2", text)
     # Any soft hyphen left is an invisible hint with no meaning in plain text
     return text.replace(SOFT_HYPHEN, "")
+
+
+def expand_ligatures(text: str) -> str:
+    """Replace typographic ligatures with their separate letters.
+
+    Some PDFs store "fi" as a single character (U+FB01) that looks the same but breaks
+    word matching. Only the ligatures are replaced so as not to break other characters of
+    the norms with Unicode normalization."""
+    return text.translate(LIGATURES)
 
 
 def join_list_dashes(text: str) -> str:

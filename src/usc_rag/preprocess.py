@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from usc_rag.clean import (
+    expand_ligatures,
     is_sede_extra_page,
     join_chapter_titles,
     join_list_dashes,
@@ -70,7 +71,7 @@ PROFILES: dict[str, Profile] = {
 }
 
 # Safe for any document, so every document goes through them
-COMMON_RULES: tuple[Rule, ...] = (join_split_words, join_list_dashes)
+COMMON_RULES: tuple[Rule, ...] = (expand_ligatures, join_split_words, join_list_dashes)
 
 
 def clean_document(path: Path) -> str:
