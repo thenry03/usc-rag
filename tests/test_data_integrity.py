@@ -6,29 +6,6 @@ from pathlib import Path
 
 from usc_rag.config import DATA_DIR
 
-# topic_YYYY-MM-DD_type.ext, e.g. avaliacion_2025-04-30_mod.pdf
-# r:   regular expression indicator
-# ^:   start
-# +:   one or more of the described elements
-# \d:  any digit from 0 to 9
-# {X}: exactly X of the described elements
-FILENAME_PATTERN = re.compile(  # prepares expression once to reuse it
-    r"^[a-z0-9-]+"  # topic: lowercase letters, digits, hyphens
-    r"_\d{4}-\d{2}-\d{2}"  # approval date
-    r"_(base|mod|correccion|transitorio|consolidado)"  # document type
-    r"\.(pdf|txt)$"  # extension
-)
-
-# Allowed values for the categorical columns of questions.csv
-QUESTION_CATEGORIES = {
-    # column:   allowed values
-    "language": {"gl", "es"},
-    "source": {"self", "survey"},
-    "origin": {"original", "translation"},
-    "type": {"direct", "amended", "multi_document", "out_of_corpus"},
-    "expected_behavior": {"answer", "partial", "abstain"},
-}
-
 
 def read_csv(name: str) -> list[dict[str, str]]:
     # Opens either data/sources.csv or data/questions.csv
@@ -49,6 +26,20 @@ def test_csv_files_use_unix_line_endings():
     for name in ("sources.csv", "questions.csv"):
         # read_bytes() skips decoding, so \r is visible as a raw byte
         assert b"\r" not in (DATA_DIR / name).read_bytes(), name
+
+
+# topic_YYYY-MM-DD_type.ext, e.g. avaliacion_2025-04-30_mod.pdf
+# r:   regular expression indicator
+# ^:   start
+# +:   one or more of the described elements
+# \d:  any digit from 0 to 9
+# {X}: exactly X of the described elements
+FILENAME_PATTERN = re.compile(  # prepares expression once to reuse it
+    r"^[a-z0-9-]+"  # topic: lowercase letters, digits, hyphens
+    r"_\d{4}-\d{2}-\d{2}"  # approval date
+    r"_(base|mod|correccion|transitorio|consolidado)"  # document type
+    r"\.(pdf|txt)$"  # extension
+)
 
 
 def test_document_names_follow_convention():
@@ -82,6 +73,17 @@ def test_questions_ids_are_unique():
     ids = [row["id"] for row in read_csv("questions.csv")]
     # A set does not allow for duplicates
     assert len(ids) == len(set(ids))
+
+
+# Allowed values for the categorical columns of questions.csv
+QUESTION_CATEGORIES = {
+    # column:   allowed values
+    "language": {"gl", "es"},
+    "source": {"self", "survey"},
+    "origin": {"original", "translation"},
+    "type": {"direct", "amended", "multi_document", "out_of_corpus"},
+    "expected_behavior": {"answer", "partial", "abstain"},
+}
 
 
 def test_questions_categories_are_valid():

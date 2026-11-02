@@ -16,6 +16,21 @@ from usc_rag.clean import (
 from usc_rag.config import CURRENT_DIR
 from usc_rag.extract import extract_pages
 
+DOG_DOCUMENTS = [
+    "avaliacion_2011-06-15_base.pdf",
+    "avaliacion_2017-04-05_mod.pdf",
+    "permanencia_2012-06-05_base.pdf",
+    "permanencia_2014-11-03_mod.pdf",
+    "permanencia_2024-07-24_mod.pdf",
+]
+
+# Documents signed through the USC e-office (sede electrónica)
+SEDE_DOCUMENTS = [
+    "asistencia_2024-11-25_base.pdf",
+    "avaliacion_2025-04-30_mod.pdf",
+    "tfg-usc_2024-07-24_consolidado.pdf",
+]
+
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
@@ -168,14 +183,6 @@ def test_remove_dog_frame_publication_date_in_june():
     assert remove_dog_frame("Luns, 3 de xuño de 2013\nTexto\n") == "Texto\n"
 
 
-DOG_DOCUMENTS = [
-    "avaliacion_2011-06-15_base.pdf",
-    "avaliacion_2017-04-05_mod.pdf",
-    "permanencia_2012-06-05_base.pdf",
-    "permanencia_2014-11-03_mod.pdf",
-    "permanencia_2024-07-24_mod.pdf",
-]
-
 # Text that only appears in the DOG frame, searched as plain substrings,
 # independently of the patterns in DOG_FRAME_LINES
 DOG_FRAME_MARKERS = (
@@ -192,6 +199,63 @@ def test_remove_dog_frame_on_every_page_of_real_documents(name):
         cleaned = remove_dog_frame(normalize_whitespace(page))
         for marker in DOG_FRAME_MARKERS:
             assert marker not in cleaned, f"{name}: {marker!r} left on a page"
+
+
+@pytest.mark.parametrize("name", SEDE_DOCUMENTS)
+def test_is_sede_extra_page_drops_only_the_first_and_last_pages(name):
+    pages = list(extract_pages(CURRENT_DIR / name))
+    extra = [
+        number
+        for number, page in enumerate(pages, start=1)
+        if is_sede_extra_page(normalize_whitespace(page))
+    ]
+    # The certification is always the first page (1) and the signatures the last one (len(pages))
+    assert extra == [1, len(pages)]
+
+
+# The 5 frame lines at the bottom of page 3 of asistencia_2024-11-25_base.pdf
+SEDE_FRAME = (
+    "Documento asinado dixitalmente e accesible en:/Documento firmado digitalmente y "
+    "accesible en:/Digitally signed document with accessibility at:\n"
+    "https://sede.usc.es/csv/D281-9F1A-4232-AF99\n"
+    "Ver detalle da sinatura na derradeira páxina/Ver detalle de la firma en la última "
+    "página/See detail of the signature on the last page\n"
+    "CSV: D281-9F1A-4232-AF99\n"
+    "3 / 10\n"
+)
+
+
+def test_remove_sede_frame():
+    # Literal start and end of page 3 of asistencia_2024-11-25_base.pdf, after
+    # normalize_whitespace (the middle of the page is left out)
+    raw = "2\n\nestudantado, sendo a programación docente de cada materia a que determina\n"
+    expected = "\nestudantado, sendo a programación docente de cada materia a que determina\n"
+    assert remove_sede_frame(raw + SEDE_FRAME) == expected
+
+
+def test_remove_sede_frame_keeps_fractions_inside_a_line():
+    # Synthetic: "\d+ / \d+" must only match a WHOLE line, not part of one
+    text = "Texto\nasistencia a 3 / 4 sesións\n"
+    assert remove_sede_frame(text) == text
+
+
+# Text that only appears in the e-office frame, searched as plain substrings,
+# independently of the patterns in SEDE_FRAME_LINES
+SEDE_FRAME_MARKERS = (
+    "Documento asinado dixitalmente e accesible",
+    "sede.usc.es/csv",
+    "CSV: ",
+)
+
+
+@pytest.mark.parametrize("name", SEDE_DOCUMENTS)
+def test_remove_sede_frame_on_every_page_of_real_documents(name):
+    for number, page in enumerate(extract_pages(CURRENT_DIR / name), start=1):
+        cleaned = remove_sede_frame(normalize_whitespace(page))
+        lines = [line for line in cleaned.splitlines() if line]
+        for marker in SEDE_FRAME_MARKERS:
+            assert marker not in cleaned, f"{name}, page {number}: {marker!r} left"
+        assert not lines or not lines[0].isdigit(), f"{name}, page {number}: page number left"
 
 
 # Text that only appears on the GREI TFG regulation's header
@@ -251,6 +315,20 @@ def test_remove_tfg_grei_frame_on_every_page_of_the_real_document():
         assert not lines or not lines[0].isdigit(), f"Page {number}: page number left"
     # The title of the regulation looks like the header but must survive
     assert "REGULAMENTO DO TRABALLO FIN DE GRAO" in cleaned[0]
+
+
+def test_expand_ligatures():
+    # Literal line of avaliacion_2025-04-30_mod.pdf, written with "\ufb01" because the
+    # ligature looks exactly like "fi" on screen
+    raw = "as súas cuali\ufb01cacións nos prazos establecidos.\n"
+    assert expand_ligatures(raw) == "as súas cualificacións nos prazos establecidos.\n"
+
+
+def test_expand_ligatures_keeps_ordinal_indicators():
+    # Literal lines of the transcriptions and the e-office certification: "º" and "ª"
+    # must survive (NFKC normalization would turn them into "o" and "a")
+    text = "Vº e Prace\nDULCE Mª GARCÍA MELLA\n"
+    assert expand_ligatures(text) == text
 
 
 @pytest.mark.parametrize(
@@ -452,81 +530,3 @@ def test_join_chapter_titles_on_the_real_document():
     # At least three words: "CAPÍTULO", the number and at least one word of the
     # chapter's name
     assert all(len(title.split()) > 2 for title in titles)
-
-
-# Documents signed through the USC e-office (sede electrónica)
-SEDE_DOCUMENTS = [
-    "asistencia_2024-11-25_base.pdf",
-    "avaliacion_2025-04-30_mod.pdf",
-    "tfg-usc_2024-07-24_consolidado.pdf",
-]
-
-# The 5 frame lines at the bottom of page 3 of asistencia_2024-11-25_base.pdf
-SEDE_FRAME = (
-    "Documento asinado dixitalmente e accesible en:/Documento firmado digitalmente y "
-    "accesible en:/Digitally signed document with accessibility at:\n"
-    "https://sede.usc.es/csv/D281-9F1A-4232-AF99\n"
-    "Ver detalle da sinatura na derradeira páxina/Ver detalle de la firma en la última "
-    "página/See detail of the signature on the last page\n"
-    "CSV: D281-9F1A-4232-AF99\n"
-    "3 / 10\n"
-)
-
-
-def test_remove_sede_frame():
-    # Literal start and end of page 3 of asistencia_2024-11-25_base.pdf, after
-    # normalize_whitespace (the middle of the page is left out)
-    raw = "2\n\nestudantado, sendo a programación docente de cada materia a que determina\n"
-    expected = "\nestudantado, sendo a programación docente de cada materia a que determina\n"
-    assert remove_sede_frame(raw + SEDE_FRAME) == expected
-
-
-def test_remove_sede_frame_keeps_fractions_inside_a_line():
-    # Synthetic: "\d+ / \d+" must only match a WHOLE line, not part of one
-    text = "Texto\nasistencia a 3 / 4 sesións\n"
-    assert remove_sede_frame(text) == text
-
-
-# Text that only appears in the e-office frame, searched as plain substrings,
-# independently of the patterns in SEDE_FRAME_LINES
-SEDE_FRAME_MARKERS = (
-    "Documento asinado dixitalmente e accesible",
-    "sede.usc.es/csv",
-    "CSV: ",
-)
-
-
-@pytest.mark.parametrize("name", SEDE_DOCUMENTS)
-def test_remove_sede_frame_on_every_page_of_real_documents(name):
-    for number, page in enumerate(extract_pages(CURRENT_DIR / name), start=1):
-        cleaned = remove_sede_frame(normalize_whitespace(page))
-        lines = [line for line in cleaned.splitlines() if line]
-        for marker in SEDE_FRAME_MARKERS:
-            assert marker not in cleaned, f"{name}, page {number}: {marker!r} left"
-        assert not lines or not lines[0].isdigit(), f"{name}, page {number}: page number left"
-
-
-@pytest.mark.parametrize("name", SEDE_DOCUMENTS)
-def test_is_sede_extra_page_drops_only_the_first_and_last_pages(name):
-    pages = list(extract_pages(CURRENT_DIR / name))
-    extra = [
-        number
-        for number, page in enumerate(pages, start=1)
-        if is_sede_extra_page(normalize_whitespace(page))
-    ]
-    # The certification is always the first page (1) and the signatures the last one (len(pages))
-    assert extra == [1, len(pages)]
-
-
-def test_expand_ligatures():
-    # Literal line of avaliacion_2025-04-30_mod.pdf, written with "\ufb01" because the
-    # ligature looks exactly like "fi" on screen
-    raw = "as súas cuali\ufb01cacións nos prazos establecidos.\n"
-    assert expand_ligatures(raw) == "as súas cualificacións nos prazos establecidos.\n"
-
-
-def test_expand_ligatures_keeps_ordinal_indicators():
-    # Literal lines of the transcriptions and the e-office certification: "º" and "ª"
-    # must survive (NFKC normalization would turn them into "o" and "a")
-    text = "Vº e Prace\nDULCE Mª GARCÍA MELLA\n"
-    assert expand_ligatures(text) == text
