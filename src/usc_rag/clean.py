@@ -84,10 +84,10 @@ LIGATURES = str.maketrans(
         "\ufb06": "st",
     }
 )
-# Letters, spelled out so that "ñ", accented vowels and "ü" are always included
+# Letters, spelled out so that "ñ", accented vowels, "ü" and "ï" are always included
 # ("[a-z]" leaves them out, and "\w" would also accept digits and "_")
-LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜ"
-LOWERCASE = "a-zñáéíóúü"
+LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜïÏ"
+LOWERCASE = "a-zñáéíóúüï"
 # Invisible hint that marks where a word might be hyphenated
 SOFT_HYPHEN = "\u00ad"
 # A word split across two lines: a letter, a hyphen (normal or soft), a line break
