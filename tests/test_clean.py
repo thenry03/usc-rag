@@ -405,6 +405,20 @@ def test_join_split_words(raw, expected):
     assert join_split_words(raw) == expected
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("saï-\namos\n", "saïamos\n"),
+        ("SAÏ-\namos\n", "SAÏamos\n"),
+        ("sa-\nïamos\n", "saïamos\n"),
+    ],
+    ids=["before_hyphen", "capital_before_hyphen", "after_hyphen"],
+)
+def test_join_split_words_with_i_diaeresis(raw, expected):
+    # Synthetic: no word with "ï" is split in the corpus, but Galician has such words
+    assert join_split_words(raw) == expected
+
+
 def test_join_split_words_keeps_list_dashes():
     # Literal lines 309-311 of the tfg-grei raw dump, after normalize_whitespace:
     # the dash has no letter before it and a capital after it
