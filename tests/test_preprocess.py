@@ -135,7 +135,7 @@ def test_clean_document_rejects_a_document_with_every_page_dropped(tmp_path, mon
 
 
 @pytest.fixture
-def small_corpus(tmp_path, monkeypatch) -> Path:
+def small_corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point the pipeline at a temporary corpus of one document, away from data/current/."""
     corpus = tmp_path / "corpus"
     corpus.mkdir()
@@ -173,7 +173,7 @@ def test_write_all_ignores_other_files_in_the_corpus(small_corpus, tmp_path):
 
 # scope="module": the 12 documents are cleaned once, and every test below reuses them
 @pytest.fixture(scope="module")
-def output_dir(tmp_path_factory) -> Path:
+def output_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Clean the real corpus into a temporary directory and return that directory."""
     # Creates temporary directory so no actual files in data/processed/text are affected
     directory = tmp_path_factory.mktemp("text")
