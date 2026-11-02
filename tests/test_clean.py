@@ -18,20 +18,16 @@ from usc_rag.clean import (
 )
 from usc_rag.config import CURRENT_DIR
 from usc_rag.extract import extract_pages
+from usc_rag.preprocess import PROFILES
 
 DOG_DOCUMENTS = [
-    "avaliacion_2011-06-15_base.pdf",
-    "avaliacion_2017-04-05_mod.pdf",
-    "permanencia_2012-06-05_base.pdf",
-    "permanencia_2014-11-03_mod.pdf",
-    "permanencia_2024-07-24_mod.pdf",
+    name for name, profile in PROFILES.items() if remove_dog_frame in profile.page_rules
 ]
 
 # Documents signed through the USC e-office (sede electrónica)
+# By rule, not by profile: tfg-usc has a profile of its own but is signed the same way
 SEDE_DOCUMENTS = [
-    "asistencia_2024-11-25_base.pdf",
-    "avaliacion_2025-04-30_mod.pdf",
-    "tfg-usc_2024-07-24_consolidado.pdf",
+    name for name, profile in PROFILES.items() if remove_sede_frame in profile.page_rules
 ]
 
 
