@@ -132,7 +132,7 @@ def write_all(output_dir: Path = PROCESSED_TEXT_DIR) -> list[Path]:
         source = CURRENT_DIR / name
         # .stem is the name without its extension
         target = output_dir / f"{source.stem}.txt"
-        # Writes text with tildes and "ñ" and Unix end of lines
+        # Writes text with accents and "ñ" and Unix end of lines
         # newline="\n": always LF, even if this runs on Windows
         target.write_text(clean_document(source), encoding="utf-8", newline="\n")
         written.append(target)
@@ -140,6 +140,7 @@ def write_all(output_dir: Path = PROCESSED_TEXT_DIR) -> list[Path]:
 
 
 def main() -> None:
+    """Run the pipeline and print the path of every text written."""
     for path in write_all():
         print(path.relative_to(PROJECT_ROOT))
 
