@@ -56,6 +56,12 @@ SEDE_FRAME_LINES = (
     # Page counter of the signed PDF: "3 / 10"
     re.compile(r"\d+ / \d+"),
 )
+# List bullets that tfg-usc draws with the SymbolMT font: PyMuPDF extracts the dash
+# as the control character "\x10" and the dot as a plain "x", each on its own line
+# ^ and $:  start and end of ANY line (MULTILINE), so the whole line must match
+# (?:...):  groups the two options without capturing
+# \x10:     the control character 16, invisible on screen
+SYMBOL_BULLET_LINE = re.compile(r"^(?:\x10|x)$", re.MULTILINE)
 # Running header of the ETSE TFG regulation, printed at the top of every page
 TFG_GREI_HEADER_LINE = re.compile(r"REGULAMENTO TRABALLO FIN DE GRAO ENXEÑARÍA INFORMÁTICA")
 # Typographic ligatures: letters drawn as one character ("ﬁ" is not the same as "fi")
@@ -177,6 +183,14 @@ def remove_sede_frame(text: str) -> str:
     """
     text = _drop_matching_lines(text, SEDE_FRAME_LINES)
     return _drop_leading_page_number(text)
+
+
+def normalize_symbol_bullets(text: str) -> str:
+    """Turn the SymbolMT bullets of tfg-usc into "-", so join_list_dashes joins them.
+
+    Only for tfg-usc: a line that is just "x" could be legitimate in another document.
+    """
+    return SYMBOL_BULLET_LINE.sub("-", text)
 
 
 def remove_tfg_grei_frame(text: str) -> str:

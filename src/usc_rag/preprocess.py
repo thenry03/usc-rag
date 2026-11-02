@@ -17,6 +17,7 @@ from usc_rag.clean import (
     join_chapter_titles,
     join_list_dashes,
     join_split_words,
+    normalize_symbol_bullets,
     normalize_whitespace,
     remove_annotation_lines,
     remove_dog_frame,
@@ -49,6 +50,9 @@ class Profile:
 # Profile definitions
 DOG = Profile(page_rules=(remove_dog_frame,))
 SEDE = Profile(page_rules=(remove_sede_frame,), drops_page=is_sede_extra_page)
+TFG_USC = Profile(
+    page_rules=(remove_sede_frame, normalize_symbol_bullets), drops_page=is_sede_extra_page
+)
 TFG_GREI = Profile(page_rules=(remove_tfg_grei_frame,))
 ESTATUTO = Profile(document_rules=(join_chapter_titles,))
 TRANSCRIPTION = Profile(page_rules=(remove_annotation_lines,))
@@ -67,7 +71,7 @@ PROFILES: dict[str, Profile] = {
     "permanencia_2015-05-08_mod.txt": TRANSCRIPTION,
     "permanencia_2024-07-24_mod.pdf": DOG,
     "tfg-grei_2025-10-24_consolidado.pdf": TFG_GREI,
-    "tfg-usc_2024-07-24_consolidado.pdf": SEDE,
+    "tfg-usc_2024-07-24_consolidado.pdf": TFG_USC,
 }
 
 # Safe for any document, so every document goes through them
