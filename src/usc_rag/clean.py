@@ -11,6 +11,8 @@ import re
 WHITESPACE_RUN = re.compile(r"\s+")
 # Three or more newlines in a row, i.e. two or more blank lines
 BLANK_LINES_RUN = re.compile(r"\n{3,}")
+# A printed page number: a line with nothing but digits
+PAGE_NUMBER_LINE = re.compile(r"\d+")
 # A whole line that is a single annotation in square brackets, e.g. "[Sinatura]"
 # \[:     a literal "["
 # [^\]]*: any run of characters that are NOT "]"
@@ -34,45 +36,11 @@ DOG_FRAME_LINES = (
     # Footer: "CVE-DOG: za2n3ie6-com9-v8d0-2mv8-jnpvfc1ti4n0"
     re.compile(r"CVE-DOG: [a-z0-9-]+"),
 )
-# Running header of the ETSE TFG regulation, printed at the top of every page
-TFG_GREI_HEADER_LINE = re.compile(r"REGULAMENTO TRABALLO FIN DE GRAO ENXEÑARÍA INFORMÁTICA")
-# A printed page number: a line with nothing but digits
-PAGE_NUMBER_LINE = re.compile(r"\d+")
-# Letters, spelled out so that "ñ", accented vowels and "ü" are always included
-# (tools disagree on whether "[a-z]" or "[[:lower:]]" cover them)
-LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜ"
-LOWERCASE = "a-zñáéíóúü"
-# Invisible hint that marks where a word might be hyphenated
-SOFT_HYPHEN = "\u00ad"
-# Typographic ligatures: letters drawn as one character ("ﬁ" is not the same as "fi")
-# Each one is replaced by its separate letters
-# Only "ﬁ" appears, but the whole block is covered
-LIGATURES = str.maketrans(
-    {
-        "\ufb00": "ff",
-        "\ufb01": "fi",
-        "\ufb02": "fl",
-        "\ufb03": "ffi",
-        "\ufb04": "ffl",
-        "\ufb05": "st",
-        "\ufb06": "st",
-    }
-)
-# A word split across two lines: a letter, a hyphen (normal or soft), a line break
-# and a lowercase letter. The two letters are captured so they can be kept
-SPLIT_WORD = re.compile(rf"([{LETTER}])[-{SOFT_HYPHEN}]\n([{LOWERCASE}])")
-# A line that is only a list dash, followed by the item's text on the next line
-# The first character of that text is captured to put it back after "- "
-LIST_DASH_LINE = re.compile(r"^-\n(\S)", re.MULTILINE)
-# An Estatuto chapter title: a line starting with "CAPÍTULO" plus every non-blank
-# line after it, up to the next blank line
-# ^CAPÍTULO: a line starting with "CAPÍTULO" (with MULTILINE, "^" is the start of ANY line)
-# \b:        word boundary, so that "CAPÍTULOS" does not match
-# .*:        the rest of that line ("." is any character except "\n")
-# (?:\n.+)*: zero or more times, a line break followed by a non-blank line ("." needs
-#            at least one character, so it stops at a blank line); "(?:" groups
-#            without capturing
-CHAPTER_TITLE = re.compile(r"^CAPÍTULO\b.*(?:\n.+)*", re.MULTILINE)
+# Pages that the e-office adds around the norm: the certification of the Secretaría
+# Xeral ("CERTIFICO, ...") and the closing page with the digital signatures
+# |: "or", so the page is dropped if either text appears anywhere in it
+# \b: word boundaries, so "CERTIFICO" must be a whole word (and uppercase)
+SEDE_EXTRA_PAGE = re.compile(r"\bCERTIFICO\b|Sinaturas dixitais / Firmas digitales")
 # Lines of the frame that the USC e-office (sede electrónica) prints on every page
 # of a signed document: the verification notice, its URL, the CSV code and the
 # page counter. As with the DOG, they are matched as whole lines
@@ -88,11 +56,60 @@ SEDE_FRAME_LINES = (
     # Page counter of the signed PDF: "3 / 10"
     re.compile(r"\d+ / \d+"),
 )
-# Pages that the e-office adds around the norm: the certification of the Secretaría
-# Xeral ("CERTIFICO, ...") and the closing page with the digital signatures
-# |: "or", so the page is dropped if either text appears anywhere in it
-# \b: word boundaries, so "CERTIFICO" must be a whole word (and uppercase)
-SEDE_EXTRA_PAGE = re.compile(r"\bCERTIFICO\b|Sinaturas dixitais / Firmas digitales")
+# Running header of the ETSE TFG regulation, printed at the top of every page
+TFG_GREI_HEADER_LINE = re.compile(r"REGULAMENTO TRABALLO FIN DE GRAO ENXEÑARÍA INFORMÁTICA")
+# Typographic ligatures: letters drawn as one character ("ﬁ" is not the same as "fi")
+# Each one is replaced by its separate letters
+# Only "ﬁ" appears, but the whole block is covered
+LIGATURES = str.maketrans(
+    {
+        "\ufb00": "ff",
+        "\ufb01": "fi",
+        "\ufb02": "fl",
+        "\ufb03": "ffi",
+        "\ufb04": "ffl",
+        "\ufb05": "st",
+        "\ufb06": "st",
+    }
+)
+# Letters, spelled out so that "ñ", accented vowels and "ü" are always included
+# (tools disagree on whether "[a-z]" or "[[:lower:]]" cover them)
+LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜ"
+LOWERCASE = "a-zñáéíóúü"
+# Invisible hint that marks where a word might be hyphenated
+SOFT_HYPHEN = "\u00ad"
+# A word split across two lines: a letter, a hyphen (normal or soft), a line break
+# and a lowercase letter. The two letters are captured so they can be kept
+SPLIT_WORD = re.compile(rf"([{LETTER}])[-{SOFT_HYPHEN}]\n([{LOWERCASE}])")
+# A line that is only a list dash, followed by the item's text on the next line
+# The first character of that text is captured to put it back after "- "
+LIST_DASH_LINE = re.compile(r"^-\n(\S)", re.MULTILINE)
+# An Estatuto chapter title: a line starting with "CAPÍTULO" plus every non-blank
+# line after it, up to the next blank line
+# ^CAPÍTULO: a line starting with "CAPÍTULO" (with MULTILINE, "^" is the start of ANY line)
+# \b:        word boundary, so that "CAPÍTULOS" does not match
+# .*:        the rest of that line ("." is any character except "\n")
+# (?:\n.+)*: zero or more times, a line break followed by a non-blank line ("." needs
+#            at least one character, so it stops at a blank line); "(?:" groups
+#            without capturing
+CHAPTER_TITLE = re.compile(r"^CAPÍTULO\b.*(?:\n.+)*", re.MULTILINE)
+
+
+def normalize_whitespace(text: str) -> str:
+    """Tidy up whitespace without touching the words.
+
+    Every line loses its leading and trailing whitespace and keeps single spaces
+    between words. Runs of blank lines collapse into one. The result has no
+    leading blank lines and ends with exactly one newline.
+    """
+    # Split into lines (the \n are dropped), collapse inner whitespace, trim each line
+    lines = [WHITESPACE_RUN.sub(" ", line).strip() for line in text.splitlines()]
+    # Rejoin with exactly one \n between lines
+    text = "\n".join(lines)
+    # Two or more blank lines become one
+    text = BLANK_LINES_RUN.sub("\n\n", text)
+    # No blank lines at the edges, exactly one final \n
+    return text.strip("\n") + "\n"
 
 
 def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> str:
@@ -122,23 +139,6 @@ def _join_match_lines(match: re.Match[str]) -> str:
     return " ".join(match.group().splitlines())
 
 
-def normalize_whitespace(text: str) -> str:
-    """Tidy up whitespace without touching the words.
-
-    Every line loses its leading and trailing whitespace and keeps single spaces
-    between words. Runs of blank lines collapse into one. The result has no
-    leading blank lines and ends with exactly one newline.
-    """
-    # Split into lines (the \n are dropped), collapse inner whitespace, trim each line
-    lines = [WHITESPACE_RUN.sub(" ", line).strip() for line in text.splitlines()]
-    # Rejoin with exactly one \n between lines
-    text = "\n".join(lines)
-    # Two or more blank lines become one
-    text = BLANK_LINES_RUN.sub("\n\n", text)
-    # No blank lines at the edges, exactly one final \n
-    return text.strip("\n") + "\n"
-
-
 def remove_annotation_lines(text: str) -> str:
     """Drop the lines that are entirely an annotation in square brackets.
 
@@ -159,6 +159,26 @@ def remove_dog_frame(text: str) -> str:
     return _drop_matching_lines(text, DOG_FRAME_LINES)
 
 
+def is_sede_extra_page(text: str) -> bool:
+    """Tell whether a page was added by the e-office and is not part of the norm.
+
+    The e-office wraps norms between a certification of the Secretaría Xeral and a
+    page with the digital signatures.
+    """
+    # .search(): the text may be anywhere in the page (fullmatch would need the whole page)
+    return SEDE_EXTRA_PAGE.search(text) is not None
+
+
+def remove_sede_frame(text: str) -> str:
+    """Drop the frame that the USC e-office prints on every page of a signed document.
+
+    The frame lines are removed first and then the printed page number of the norm,
+    so the number is still found if a frame line ever comes before it.
+    """
+    text = _drop_matching_lines(text, SEDE_FRAME_LINES)
+    return _drop_leading_page_number(text)
+
+
 def remove_tfg_grei_frame(text: str) -> str:
     """Drop the running header and the printed page number of the ETSE TFG regulation.
 
@@ -168,6 +188,15 @@ def remove_tfg_grei_frame(text: str) -> str:
     """
     text = _drop_matching_lines(text, (TFG_GREI_HEADER_LINE,))
     return _drop_leading_page_number(text)
+
+
+def expand_ligatures(text: str) -> str:
+    """Replace typographic ligatures with their separate letters.
+
+    Some PDFs store "fi" as a single character (U+FB01) that looks the same but breaks
+    word matching. Only the ligatures are replaced so as not to break other characters of
+    the norms with Unicode normalization."""
+    return text.translate(LIGATURES)
 
 
 def join_split_words(text: str) -> str:
@@ -181,15 +210,6 @@ def join_split_words(text: str) -> str:
     text = SPLIT_WORD.sub(r"\1\2", text)
     # Any soft hyphen left is an invisible hint with no meaning in plain text
     return text.replace(SOFT_HYPHEN, "")
-
-
-def expand_ligatures(text: str) -> str:
-    """Replace typographic ligatures with their separate letters.
-
-    Some PDFs store "fi" as a single character (U+FB01) that looks the same but breaks
-    word matching. Only the ligatures are replaced so as not to break other characters of
-    the norms with Unicode normalization."""
-    return text.translate(LIGATURES)
 
 
 def join_list_dashes(text: str) -> str:
@@ -215,23 +235,3 @@ def join_chapter_titles(text: str) -> str:
     Expects text already through normalize_whitespace.
     """
     return CHAPTER_TITLE.sub(_join_match_lines, text)
-
-
-def remove_sede_frame(text: str) -> str:
-    """Drop the frame that the USC e-office prints on every page of a signed document.
-
-    The frame lines are removed first and then the printed page number of the norm,
-    so the number is still found if a frame line ever comes before it.
-    """
-    text = _drop_matching_lines(text, SEDE_FRAME_LINES)
-    return _drop_leading_page_number(text)
-
-
-def is_sede_extra_page(text: str) -> bool:
-    """Tell whether a page was added by the e-office and is not part of the norm.
-
-    The e-office wraps norms between a certification of the Secretaría Xeral and a
-    page with the digital signatures.
-    """
-    # .search(): the text may be anywhere in the page (fullmatch would need the whole page)
-    return SEDE_EXTRA_PAGE.search(text) is not None
