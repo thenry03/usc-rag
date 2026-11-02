@@ -113,6 +113,8 @@ def test_questions_reference_documents_in_the_corpus():
         # split(";") gives ["doc_a.pdf", " doc_b.pdf"], hence the strip()
         for raw in row["document"].split(";"):
             document = raw.strip()
-            # Skips out_of_corpus rows, which leave the column empty
             if document:
                 assert document in corpus, f"{row['id']}: {document} not in corpus"
+            else:
+                # Only out_of_corpus rows may leave the column empty
+                assert row["type"] == "out_of_corpus", f"{row['id']}: no document"

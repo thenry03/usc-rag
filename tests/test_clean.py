@@ -98,6 +98,21 @@ def test_normalize_whitespace_is_idempotent():
     assert normalize_whitespace(once) == once
 
 
+@pytest.mark.parametrize(
+    "space",
+    ["\u00a0", "\u2003"],
+    ids=["non_breaking_space", "em_space"],
+)
+def test_normalize_whitespace_turns_unicode_spaces_into_plain_ones(space):
+    # Synthetic text, with two spaces the corpus does contain (avaliacion 2011 and 2017)
+    assert normalize_whitespace(f"a{space}b\n") == "a b\n"
+
+
+def test_normalize_whitespace_on_empty_text():
+    # Synthetic: the text still ends with one newline, and clean_document rejects it afterwards
+    assert normalize_whitespace("") == "\n"
+
+
 def test_remove_annotation_lines_in_a_signature_block():
     # Literal lines 23-26 of permanencia_2013-05-30_correccion.txt
     raw = "O Reitor\n[Sinatura]\nJuan J. Casares Long\n[Selo da Universidade]\n"
@@ -228,6 +243,16 @@ def test_is_sede_extra_page_drops_only_the_first_and_last_pages(name):
     assert extra == [1, len(pages)]
 
 
+@pytest.mark.parametrize(
+    "page",
+    ["certifico que\n", "CERTIFICOU que\n"],
+    ids=["lowercase", "longer_word"],
+)
+def test_is_sede_extra_page_needs_the_whole_uppercase_word(page):
+    # Synthetic: only the word "CERTIFICO", in uppercase, marks a certification
+    assert not is_sede_extra_page(page)
+
+
 # The 5 frame lines at the bottom of page 3 of asistencia_2024-11-25_base.pdf
 SEDE_FRAME = (
     "Documento asinado dixitalmente e accesible en:/Documento firmado digitalmente y "
@@ -252,6 +277,11 @@ def test_remove_sede_frame_keeps_fractions_inside_a_line():
     # Synthetic: "\d+ / \d+" must only match a WHOLE line, not part of one
     text = "Texto\nasistencia a 3 / 4 sesións\n"
     assert remove_sede_frame(text) == text
+
+
+def test_remove_sede_frame_keeps_numbers_below_the_top():
+    # Synthetic: a line of digits that is not the first line must survive
+    assert remove_sede_frame("Texto\n3\n") == "Texto\n3\n"
 
 
 # Text that only appears in the e-office frame, searched as plain substrings,
@@ -362,6 +392,23 @@ def test_expand_ligatures():
     # ligature looks exactly like "fi" on screen
     raw = "as súas cuali\ufb01cacións nos prazos establecidos.\n"
     assert expand_ligatures(raw) == "as súas cualificacións nos prazos establecidos.\n"
+
+
+@pytest.mark.parametrize(
+    ("ligature", "letters"),
+    [
+        ("\ufb00", "ff"),
+        ("\ufb02", "fl"),
+        ("\ufb03", "ffi"),
+        ("\ufb04", "ffl"),
+        ("\ufb05", "st"),
+        ("\ufb06", "st"),
+    ],
+    ids=["ff", "fl", "ffi", "ffl", "long_st", "st"],
+)
+def test_expand_ligatures_covers_the_whole_block(ligature, letters):
+    # Synthetic: only "\ufb01" appears in the corpus, but the whole block is covered
+    assert expand_ligatures(f"a{ligature}b\n") == f"a{letters}b\n"
 
 
 def test_expand_ligatures_keeps_ordinal_indicators():
@@ -575,6 +622,12 @@ def test_join_chapter_titles_leaves_other_lines_alone(raw):
     # First: literal lines 45-47 of the Estatuto raw dump. Second: synthetic, in the
     # style of tfg-grei ("Capítulo"), which the Estatuto rule must not touch
     assert join_chapter_titles(raw) == raw
+
+
+def test_join_chapter_titles_needs_the_whole_word():
+    # Synthetic: "CAPÍTULOS" is another word, so its line and the next one stay apart
+    text = "CAPÍTULOS\nseguintes\n"
+    assert join_chapter_titles(text) == text
 
 
 # Chapters of the Estatuto

@@ -1,5 +1,6 @@
 """Tests for the raw extraction of the documents in data/current/."""
 
+import pymupdf
 import pytest
 
 from usc_rag.config import CURRENT_DIR
@@ -32,6 +33,15 @@ def test_pdf_page_counts():
 
 def test_transcription_is_a_single_page():
     assert len(extract_pages(CURRENT_DIR / "permanencia_2013-05-30_correccion.txt")) == 1
+
+
+def test_pdf_without_text_yields_an_empty_page(tmp_path):
+    # Synthetic: a blank page, like a scanned document without a text layer
+    path = tmp_path / "blank.pdf"
+    with pymupdf.open() as document:
+        document.new_page()
+        document.save(path)
+    assert extract_pages(path) == [""]
 
 
 def test_unsupported_file_type_is_rejected(tmp_path):
