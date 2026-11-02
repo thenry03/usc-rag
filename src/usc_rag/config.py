@@ -6,9 +6,6 @@ the same from any working directory: the shell, pytest, or GitHub Actions.
 
 from pathlib import Path
 
-# This file's path is converted to absolute
-# parents[0] is tests/ and parents[1] is the project's root folder
-# This is done so the test works regardless of where it is executed from
 # src/usc_rag/config.py → src/usc_rag → src → project root
 PACKAGE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_DIR.parent.parent

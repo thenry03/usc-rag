@@ -28,7 +28,8 @@ from usc_rag.config import CURRENT_DIR, PROCESSED_TEXT_DIR, PROJECT_ROOT
 from usc_rag.extract import extract_pages
 
 # A text rule that takes text and returns the cleaned text
-# Every single clean.py rule takes a string and returns a string
+# Every clean.py rule takes a string and returns a string; is_sede_extra_page is not a
+# rule but the predicate of drops_page
 Rule = Callable[[str], str]
 
 
@@ -37,13 +38,13 @@ Rule = Callable[[str], str]
 class Profile:
     """The cleaning rules of one document type."""
 
-    # Applied to each page on its own (headers, footers and page numbers)
+    # Applied to each page on its own (frames, page numbers, annotations and bullets)
     # (remove_dog_frame,) is a tuple with one rule; () is a tuple with none
     page_rules: tuple[Rule, ...] = ()
     # Applied once to the whole document, after the common rules
     document_rules: tuple[Rule, ...] = ()
     # Tells whether a page is not part of the norm and must be dropped
-    # It is a function that receives text and returns True or False, or nothing (None)
+    # A predicate on the page text, or None if no page is ever dropped
     drops_page: Callable[[str], bool] | None = None
 
 
@@ -74,7 +75,10 @@ PROFILES: dict[str, Profile] = {
     "tfg-usc_2024-07-24_consolidado.pdf": TFG_USC,
 }
 
-# Safe for any document, so every document goes through them
+# Every document goes through them, in this order. expand_ligatures goes first because
+# SPLIT_WORD needs a letter before the hyphen and a ligature does not count as one: in
+# "o\ufb01-\ncina", the word would stay split. Known limit: join_split_words also merges a
+# hyphenated compound split across two lines
 COMMON_RULES: tuple[Rule, ...] = (expand_ligatures, join_split_words, join_list_dashes)
 
 

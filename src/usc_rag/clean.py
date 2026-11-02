@@ -1,8 +1,9 @@
 """Text cleaning for the raw extraction output.
 
-Cleaning has two layers: rules specific to each document type (DOG, USC e-office,
-ETSE, transcriptions), applied page by page, and common rules applied to every
-document once its pages are joined.
+Cleaning has three layers, with normalize_whitespace tidying up between them: rules
+specific to each document type (DOG, USC e-office, ETSE, transcriptions), applied page by
+page; common rules, applied to every document once its pages are joined; and rules specific
+to a document type that need the whole document (the chapter titles of the Estatuto).
 """
 
 import re
@@ -84,7 +85,7 @@ LIGATURES = str.maketrans(
     }
 )
 # Letters, spelled out so that "ñ", accented vowels and "ü" are always included
-# (tools disagree on whether "[a-z]" or "[[:lower:]]" cover them)
+# ("[a-z]" leaves them out, and "\w" would also accept digits and "_")
 LETTER = "a-zA-ZñÑáéíóúüÁÉÍÓÚÜ"
 LOWERCASE = "a-zñáéíóúü"
 # Invisible hint that marks where a word might be hyphenated
@@ -134,7 +135,11 @@ def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> st
 
 
 def _drop_leading_page_number(text: str) -> str:
-    """Drop the first non-blank line of a page if it is only a page number."""
+    """Drop the first non-blank line of a page if it is only a page number.
+
+    First in extraction order: PyMuPDF returns the number before the text, even though
+    it is printed at the bottom of the page.
+    """
     lines = text.splitlines()
     for line_index, line in enumerate(lines):
         if line.strip():
@@ -201,9 +206,10 @@ def normalize_symbol_bullets(text: str) -> str:
 def remove_tfg_grei_frame(text: str) -> str:
     """Drop the running header and the printed page number of the ETSE TFG regulation.
 
-    The header is a fixed line at the top of every page; the page number follows it,
-    sometimes after a blank line. The number is only removed at the top of the page,
-    so a line of digits inside the text would survive.
+    The header is a fixed line at the top of every page; the page number follows it in
+    extraction order, sometimes after a blank line, although it is printed at the bottom.
+    The number is only removed when it comes first in extraction order, so a line of
+    digits inside the text would survive.
     """
     text = _drop_matching_lines(text, (TFG_GREI_HEADER_LINE,))
     return _drop_leading_page_number(text)
