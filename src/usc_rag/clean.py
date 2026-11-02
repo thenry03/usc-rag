@@ -8,7 +8,7 @@ to a document type that need the whole document (the chapter titles of the Estat
 
 import re
 
-# Any run of whitespace inside a line: spaces, tabs, non-breaking spaces...
+# Any run of whitespace inside a line: spaces, tabs, non-breaking spaces and the like
 WHITESPACE_RUN = re.compile(r"\s+")
 # Three or more newlines in a row, i.e. two or more blank lines
 BLANK_LINES_RUN = re.compile(r"\n{3,}")
@@ -220,7 +220,8 @@ def expand_ligatures(text: str) -> str:
 
     Some PDFs store "fi" as a single character (U+FB01) that looks the same but breaks
     word matching. Only the ligatures are replaced so as not to break other characters of
-    the norms with Unicode normalization."""
+    the norms with Unicode normalization.
+    """
     return text.translate(LIGATURES)
 
 

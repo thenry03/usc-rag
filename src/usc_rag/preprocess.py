@@ -127,7 +127,7 @@ def write_all(output_dir: Path = PROCESSED_TEXT_DIR) -> list[Path]:
     _check_corpus_matches_profiles()
     # Creates dir if it doesn't exist, including parent dirs
     output_dir.mkdir(parents=True, exist_ok=True)
-    written = []
+    written: list[Path] = []
     for name in sorted(PROFILES):
         source = CURRENT_DIR / name
         # .stem is the name without its extension
