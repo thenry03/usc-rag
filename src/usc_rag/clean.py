@@ -18,6 +18,11 @@ PAGE_NUMBER_LINE = re.compile(r"\d+")
 # [^\]]*: any run of characters that are NOT "]"
 # \]:     a literal "]"
 ANNOTATION_LINE = re.compile(r"\[[^\]]*\]")
+# URL of the DOG, shared by the two frame lines where it can appear
+# https?:      "http" with an optional "s"
+# \.:          a literal "."
+# (es|gal):    either of the two domains the DOG has used
+DOG_URL = r"https?://www\.xunta\.(es|gal)/diario-oficial-galicia"
 # Lines of the frame that the DOG prints on every page: header and footer
 # They are matched as WHOLE lines, so no line of the norm itself can match
 DOG_FRAME_LINES = (
@@ -30,9 +35,9 @@ DOG_FRAME_LINES = (
     # ISSN of the DOG (fixed, in the header)
     re.compile(r"ISSN1130-9229"),
     # Legal deposit, which can have the URL on the same line (or not)
-    re.compile(r"Depósito legal C\.494-1998( \S+)?"),
+    re.compile(rf"Depósito legal C\.494-1998( {DOG_URL})?"),
     # URL on its own line
-    re.compile(r"https?://www\.xunta\.(es|gal)/diario-oficial-galicia"),
+    re.compile(DOG_URL),
     # Footer: "CVE-DOG: za2n3ie6-com9-v8d0-2mv8-jnpvfc1ti4n0"
     re.compile(r"CVE-DOG: [a-z0-9-]+"),
 )
