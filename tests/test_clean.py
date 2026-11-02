@@ -7,6 +7,7 @@ from usc_rag.clean import (
     join_chapter_titles,
     join_list_dashes,
     join_split_words,
+    normalize_symbol_bullets,
     normalize_whitespace,
     remove_annotation_lines,
     remove_dog_frame,
@@ -256,6 +257,34 @@ def test_remove_sede_frame_on_every_page_of_real_documents(name):
         for marker in SEDE_FRAME_MARKERS:
             assert marker not in cleaned, f"{name}, page {number}: {marker!r} left"
         assert not lines or not lines[0].isdigit(), f"{name}, page {number}: page number left"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "\x10\nPropoñer anualmente a guía docente na que se determinen as diferentes "
+            "formas de\n",
+            "-\nPropoñer anualmente a guía docente na que se determinen as diferentes formas de\n",
+        ),
+        ("x\nNon Presentado (NP)\n", "-\nNon Presentado (NP)\n"),
+    ],
+    ids=["dash_page_4", "dot_page_9"],
+)
+def test_normalize_symbol_bullets(raw, expected):
+    # Literal lines of pages 4 and 9 of tfg-usc_2024-07-24_consolidado.pdf, after
+    # normalize_whitespace
+    assert normalize_symbol_bullets(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Texto con x no medio\n", "x seguida de máis texto\n"],
+    ids=["x_inside_a_line", "x_at_the_start_of_a_line"],
+)
+def test_normalize_symbol_bullets_keeps_x_within_text(line):
+    # Synthetic: only a line that is nothing but the bullet is a bullet
+    assert normalize_symbol_bullets(line) == line
 
 
 # Text that only appears on the GREI TFG regulation's header
