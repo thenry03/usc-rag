@@ -136,11 +136,11 @@ def _drop_matching_lines(text: str, patterns: tuple[re.Pattern[str], ...]) -> st
 def _drop_leading_page_number(text: str) -> str:
     """Drop the first non-blank line of a page if it is only a page number."""
     lines = text.splitlines()
-    for i, line in enumerate(lines):
+    for line_index, line in enumerate(lines):
         if line.strip():
             if PAGE_NUMBER_LINE.fullmatch(line.strip()):
                 # Remove this one line and then stop
-                del lines[i]
+                del lines[line_index]
             break
     return "\n".join(lines) + "\n"
 

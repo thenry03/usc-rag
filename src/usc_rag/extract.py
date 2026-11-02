@@ -15,9 +15,9 @@ def extract_pages(path: Path) -> list[str]:
     """Return the raw text of each page of a document."""
     if path.suffix == ".pdf":
         # Opens the current PDF and returns a Document type object
-        with pymupdf.open(path) as doc:
+        with pymupdf.open(path) as document:
             # Iterates through pages and extracts text
-            return [cast(str, page.get_text("text")) for page in doc]
+            return [cast(str, page.get_text("text")) for page in document]
     if path.suffix == ".txt":
         # Reads the entire file as a single string
         return [path.read_text(encoding="utf-8")]
