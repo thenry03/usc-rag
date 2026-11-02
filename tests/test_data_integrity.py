@@ -4,12 +4,12 @@ import csv
 import re
 from pathlib import Path
 
-from usc_rag.config import DATA_DIR
+from usc_rag.config import CURRENT_DIR, EXCLUDED_DIR, QUESTIONS_CSV, SCANNED_DIR, SOURCES_CSV
 
 
-def read_csv(name: str) -> list[dict[str, str]]:
+def read_csv(path: Path) -> list[dict[str, str]]:
     # Opens either data/sources.csv or data/questions.csv
-    with open(DATA_DIR / name, encoding="utf-8", newline="") as csv_file:
+    with open(path, encoding="utf-8", newline="") as csv_file:
         # 1. fieldnames: ["id", "question", "language", ...]
         # 2. Reads next line and pairs each field's value with the corresponding fieldname
         # 3. Repeats until done
@@ -17,15 +17,15 @@ def read_csv(name: str) -> list[dict[str, str]]:
         return list(csv.DictReader(csv_file))
 
 
-def files_in(folder: str) -> set[str]:
+def files_in(folder: Path) -> set[str]:
     # Iterates folder and extracts file names
-    return {path.name for path in (DATA_DIR / folder).iterdir() if path.is_file()}
+    return {path.name for path in folder.iterdir() if path.is_file()}
 
 
 def test_csv_files_use_unix_line_endings():
-    for name in ("sources.csv", "questions.csv"):
+    for path in (SOURCES_CSV, QUESTIONS_CSV):
         # read_bytes() skips decoding, so \r is visible as a raw byte
-        assert b"\r" not in (DATA_DIR / name).read_bytes(), name
+        assert b"\r" not in path.read_bytes(), path.name
 
 
 # topic_YYYY-MM-DD_type.ext, e.g. avaliacion_2025-04-30_mod.pdf
@@ -44,33 +44,33 @@ FILENAME_PATTERN = re.compile(  # prepares expression once to reuse it
 
 def test_document_names_follow_convention():
     # Iterates dataset folders
-    for folder in ("current", "excluded", "scanned"):
+    for folder in (CURRENT_DIR, EXCLUDED_DIR, SCANNED_DIR):
         for name in files_in(folder):
             # Checks if files respect the defined filename pattern
             # If not, the assert fails with the file's path in the message
-            assert FILENAME_PATTERN.match(name), f"{folder}/{name}"
+            assert FILENAME_PATTERN.match(name), f"{folder.name}/{name}"
 
 
 def test_sources_csv_matches_files_on_disk():
-    rows = read_csv("sources.csv")
-    for folder in ("current", "excluded"):
+    rows = read_csv(SOURCES_CSV)
+    for folder in (CURRENT_DIR, EXCLUDED_DIR):
         # Keeps the "file" value of each row belonging to this folder
-        listed = {row["file"] for row in rows if row["folder"] == folder}
+        listed = {row["file"] for row in rows if row["folder"] == folder.name}
         # Compares with actual disk names
-        assert listed == files_in(folder), folder
+        assert listed == files_in(folder), folder.name
 
 
 def test_every_scan_has_a_transcription():
     # Extracts every .txt filename
-    transcriptions = {Path(name).stem for name in files_in("current") if name.endswith(".txt")}
+    transcriptions = {Path(name).stem for name in files_in(CURRENT_DIR) if name.endswith(".txt")}
     # Extracts stems of the original scanned PDFs
-    scans = {Path(name).stem for name in files_in("scanned")}
+    scans = {Path(name).stem for name in files_in(SCANNED_DIR)}
     # Fails if two sets differ
     assert scans == transcriptions
 
 
 def test_questions_ids_are_unique():
-    ids = [row["id"] for row in read_csv("questions.csv")]
+    ids = [row["id"] for row in read_csv(QUESTIONS_CSV)]
     # A set does not allow for duplicates
     assert len(ids) == len(set(ids))
 
@@ -87,7 +87,7 @@ QUESTION_CATEGORIES = {
 
 
 def test_questions_categories_are_valid():
-    for row in read_csv("questions.csv"):
+    for row in read_csv(QUESTIONS_CSV):
         # Iterates through dictionary
         for column, allowed in QUESTION_CATEGORIES.items():
             # Example: "AssertionError: q07: language='en' not allowed"
@@ -95,7 +95,7 @@ def test_questions_categories_are_valid():
 
 
 def test_translations_point_to_an_existing_original():
-    rows = read_csv("questions.csv")
+    rows = read_csv(QUESTIONS_CSV)
     ids = {row["id"] for row in rows}
     for row in rows:
         if row["origin"] == "translation":
@@ -106,8 +106,8 @@ def test_translations_point_to_an_existing_original():
 
 
 def test_questions_reference_documents_in_the_corpus():
-    corpus = files_in("current")
-    for row in read_csv("questions.csv"):
+    corpus = files_in(CURRENT_DIR)
+    for row in read_csv(QUESTIONS_CSV):
         # The cell packs several documents: "doc_a.pdf; doc_b.pdf"
         # split(";") gives ["doc_a.pdf", " doc_b.pdf"], hence the strip()
         for raw in row["document"].split(";"):
