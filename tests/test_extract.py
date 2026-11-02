@@ -9,8 +9,8 @@ DOCUMENTS = sorted(CURRENT_DIR.iterdir())
 
 # @pytest.mark.parametrize: execution is repeated once for every element in DOCUMENTS
 # Each execution counts as an independent test
-# ids=lambda p: p.name sets file name as tag
-@pytest.mark.parametrize("path", DOCUMENTS, ids=lambda p: p.name)
+# ids=lambda path: path.name sets file name as tag
+@pytest.mark.parametrize("path", DOCUMENTS, ids=lambda path: path.name)
 def test_every_document_yields_text(path):
     pages = extract_pages(path)
     # The list must not be empty

@@ -9,17 +9,17 @@ from usc_rag.config import DATA_DIR
 
 def read_csv(name: str) -> list[dict[str, str]]:
     # Opens either data/sources.csv or data/questions.csv
-    with open(DATA_DIR / name, encoding="utf-8", newline="") as f:
+    with open(DATA_DIR / name, encoding="utf-8", newline="") as csv_file:
         # 1. fieldnames: ["id", "question", "language", ...]
         # 2. Reads next line and pairs each field's value with the corresponding fieldname
         # 3. Repeats until done
         # Result: [{"id": "q01", "question": "Que cantidade...", "language": "gl", ...}, ...]
-        return list(csv.DictReader(f))
+        return list(csv.DictReader(csv_file))
 
 
 def files_in(folder: str) -> set[str]:
     # Iterates folder and extracts file names
-    return {p.name for p in (DATA_DIR / folder).iterdir() if p.is_file()}
+    return {path.name for path in (DATA_DIR / folder).iterdir() if path.is_file()}
 
 
 def test_csv_files_use_unix_line_endings():
@@ -62,9 +62,9 @@ def test_sources_csv_matches_files_on_disk():
 
 def test_every_scan_has_a_transcription():
     # Extracts every .txt filename
-    transcriptions = {Path(n).stem for n in files_in("current") if n.endswith(".txt")}
+    transcriptions = {Path(name).stem for name in files_in("current") if name.endswith(".txt")}
     # Extracts stems of the original scanned PDFs
-    scans = {Path(n).stem for n in files_in("scanned")}
+    scans = {Path(name).stem for name in files_in("scanned")}
     # Fails if two sets differ
     assert scans == transcriptions
 

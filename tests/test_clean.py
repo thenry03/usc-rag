@@ -432,7 +432,7 @@ def test_join_split_words_removes_stray_soft_hyphens():
 def _clean_dog_document(name: str) -> str:
     """Clean every page of a DOG document and join the pages, as the pipeline will."""
     pages = extract_pages(CURRENT_DIR / name)
-    cleaned = [normalize_whitespace(remove_dog_frame(normalize_whitespace(p))) for p in pages]
+    cleaned = [normalize_whitespace(remove_dog_frame(normalize_whitespace(page))) for page in pages]
     return "".join(cleaned)
 
 
