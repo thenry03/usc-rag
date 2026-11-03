@@ -1,6 +1,6 @@
 [project]
 name = "usc-rag"
-version = "0.0.0"
+version = "0.1.0"
 description = "Local RAG assistant over USC regulations, built to evaluate Small Language Models."
 readme = "README.md"
 requires-python = ">=3.13, <3.14"
